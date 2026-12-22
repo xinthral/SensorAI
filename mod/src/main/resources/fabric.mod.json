@@ -4,6 +4,10 @@
 	"version": "${version}",
 	"name": "SensorAI",
 	"description": "Exposes what a player can perceive to a machine learning agent, and applies its inputs.",
+	"authors": [
+		"XinthralLLC"
+	],
+	"license": "LicenseRef-SensorAI-Proprietary",
 	"contact": {
 		"sources": "https://github.com/xinthral/SensorAI"
 	},

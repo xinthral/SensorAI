@@ -2,6 +2,8 @@
 name = "sensorai"
 version = "0.1.0"
 description = "Trains an agent to play Minecraft through the SensorAI mod."
+license = "LicenseRef-SensorAI-Proprietary"
+authors = [{ name = "XinthralLLC" }]
 requires-python = "==3.12.*"
 dependencies = [
     "numpy>=2",

@@ -18,3 +18,6 @@ The mod reports what a player could perceive and applies keyboard and mouse inpu
 - [Architecture](docs/architecture.md): components, step cycle and resets
 - [Observation and action spec](docs/observation-action-spec.md): what the agent sees and controls
 - [Rewards and curriculum](docs/rewards-and-curriculum.md): what it is rewarded for and in what order it learns
+
+## License
+Proprietary, © 2026 XinthralLLC. Individuals may use and redistribute SensorAI unaltered; altering it or claiming ownership is not allowed. See the [license](LICENSE) for the full terms and the [third-party notices](THIRD_PARTY_NOTICES.md) for bundled components.

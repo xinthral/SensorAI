@@ -89,3 +89,8 @@ tasks.register('roundTripTest', Test) {
 		includeTags 'roundtrip'
 	}
 }
+
+// The license requires both files to travel with every copy.
+jar {
+	from('../LICENSE', '../THIRD_PARTY_NOTICES.md')
+}
