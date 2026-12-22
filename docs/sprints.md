@@ -1,0 +1,71 @@
+# Sprints
+
+Each sprint opens with a design Q&A and closes with tests against a budget. Task IDs refer to the [WBS](WBS.md).
+
+## How a sprint runs
+
+1. **Design Q&A.** Settle the open design questions, confirm the scope and agree on the budget. No implementation starts before this is done.
+2. **Build.** Complete the sprint's work packages.
+3. **Budget test.** Measure every budget line and record the result, including misses.
+4. **Close.** If every line passes, tick the work packages in the WBS. For each miss, choose one: fix it now, carry it over as a named task, or change the budget and record why.
+
+A budget is a set of measurable limits: speed, memory, training steps or success rate. It is fixed at the Q&A so it can't drift to match the result. Gates G1–G4 cannot be carried over: the next sprint waits until they pass or the plan changes.
+
+## Sprint plan
+
+Budgets are proposals until that sprint's Q&A confirms them.
+
+| Sprint | Work | Questions for the Q&A | Proposed budget |
+|---|---|---|---|
+| S1 Foundation | 1.1–1.4 | Which 26.x version? Python tooling? Message layout? | Mod and Python builds pass in CI in ≤ 10 min; a sample message survives a Java–Python round trip unchanged |
+| S2 Lockstep and bridge | 2.1, 2.3 | Where to hook the tick loops? What happens on timeout? | 10,000 steps with no client/server tick drift; bridge overhead ≤ 2 ms per step; recovers from a disconnect |
+| S3 Speed | 2.2, 2.6, **G1** | How to cut rendering? How many instances? | ≥ 100 decisions/s in total; ≤ 4 GB RAM per instance; 1-hour run without a hang or memory growth |
+| S4 Senses and movement | 2.4, 3.1, 3.2, 3.4, 3.7 | Ray count and range? Mouse bins? What does a lesson area look like? | Sensing ≤ 5 ms per step; soft reset ≤ 1 s; still ≥ 100 decisions/s; no hidden blocks in the overlay |
+| S5 ML environment | 3.6, 4.1–4.4, 5.1 | Config format? How are tasks defined? | Every exploit test passes; no event or telemetry field in the observation; random baseline recorded for C0 and C1 |
+| S6 Trainer | 5.2–5.5 | Network size? Memory length? Which reference environment? | PPO solves the reference environment on 3 of 3 seeds; ≤ 8 GB GPU memory; a resumed run continues correctly |
+| S7 First win | 6.1, **G2** | Lesson layout? Shaping terms? | C0 and C1 gates within 5M decisions |
+| S8 GUI control | 3.3, 3.5, 3.8 | Cursor speed? How are slots represented? | A scripted agent crafts a table using only the action space; recorded play replays correctly; still ≥ 100 decisions/s |
+| S9 Crafting | 6.2, **G3**, 6.3 if needed | Starting inventories? When do we switch to demos? | C2–C4 gates within 20M decisions |
+| S10 Iron | 6.4, **G4** | How to chain lessons? How to stage night survival? | C5–C7 gates within 50M decisions; earlier stages stay within 10 points of their gates |
+| S11 Full game | 2.5, 6.5 | Episode length? Which seeds are held out? | Hard reset ≤ 30 s; median advancements per life beats the S10 agent on held-out seeds |
+
+At 100 decisions/s, 5M decisions take about 14 hours, 20M about 2.3 days and 50M about 5.8 days of continuous running.
+
+## Sprint log
+
+Copy this for each sprint.
+
+```
+### S? Name
+Decisions:      question -> answer, and why
+Budget agreed:  metric, limit, how it is measured
+Results:        metric, limit, measured, pass or miss
+Misses:         fix now | carry over as task | change budget, and why
+```
+
+### S1 Foundation
+
+**Status:** design Q&A done 2026-12-22; build not started.
+
+**Decisions**
+
+| Question | Answer | Why |
+|---|---|---|
+| Minecraft version | 26.4.1 | Newest release; Fabric API, Sodium, Lithium and FerriteCore have stable builds for it |
+| Fabric versions | Loader 0.20.1, Fabric API 0.170.1+26.4.1, Loom 1.20.2 | Latest releases on 2026-12-22; confirm they build together in 1.1 |
+| Python tooling | uv with a lockfile, Python 3.12 | Reproducible training runs |
+| Message layout | Packed arrays, one per property | 576 rays per step; loads almost directly into NumPy |
+| Block, item and entity types | Numbers, with a number-to-name table sent once at connection | Keeps each step small |
+| CI | GitHub Actions; Ruff and pytest for Python | Repo is hosted on GitHub |
+| Java package | `io.github.xinthral.sensorai` | Matches the repo owner |
+
+Packed arrays are little-endian and row by row from the top left. Vision uses `uint16` type, `float32` distance and `uint8` light.
+
+**Budget agreed**
+
+| # | Metric | Limit | How it is measured | Result |
+|---|---|---|---|---|
+| 1 | Mod and Python builds in CI | Both pass, ≤ 10 min | GitHub Actions run time | – |
+| 2 | Java → Python → Java round trip | Sample message unchanged | Automated test comparing every field | – |
+| 3 | Game launches with the empty mod | Mod listed as loaded, no crash | Client launch log | – |
+| 4 | Fresh clone builds | One documented command per project | Clone to an empty folder, run each command | – |

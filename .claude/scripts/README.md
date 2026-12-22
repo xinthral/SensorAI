@@ -1,0 +1,16 @@
+# Scripts
+
+Saved commands, kept here so nobody has to paste long ones into PowerShell. Run them from the repo root:
+
+```
+powershell -ExecutionPolicy Bypass -File .claude\scripts\check-ml.ps1
+```
+
+| Script | What it does |
+|---|---|
+| `check-ml.ps1` | Lints and tests the Python project |
+| `check-mod.ps1` | Builds the mod and runs the Java–Python round trip |
+| `launch-test.ps1` | Opens the game with the mod loaded, checks it, closes it |
+| `fresh-clone.ps1 <new folder>` | Clones the committed state and builds both projects |
+
+`common.ps1` holds shared setup and isn't run directly.
