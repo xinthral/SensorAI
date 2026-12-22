@@ -45,14 +45,14 @@ Misses:         fix now | carry over as task | change budget, and why
 
 ### S1 Foundation
 
-**Status:** design Q&A done 2026-12-22; build not started.
+**Status:** closed 2026-12-22. All four budget lines passed, with no misses to carry over.
 
 **Decisions**
 
 | Question | Answer | Why |
 |---|---|---|
 | Minecraft version | 26.4.1 | Newest release; Fabric API, Sodium, Lithium and FerriteCore have stable builds for it |
-| Fabric versions | Loader 0.20.1, Fabric API 0.170.1+26.4.1, Loom 1.20.2 | Latest releases on 2026-12-22; confirm they build together in 1.1 |
+| Fabric versions | Loader 0.20.1, Fabric API 0.170.1+26.4.1, Loom 1.20.2 | Latest releases on 2026-12-22; confirmed to build and launch together |
 | Python tooling | uv with a lockfile, Python 3.12 | Reproducible training runs |
 | Message layout | Packed arrays, one per property | 576 rays per step; loads almost directly into NumPy |
 | Block, item and entity types | Numbers, with a number-to-name table sent once at connection | Keeps each step small |
@@ -65,7 +65,7 @@ Packed arrays are little-endian and row by row from the top left. Vision uses `u
 
 | # | Metric | Limit | How it is measured | Result |
 |---|---|---|---|---|
-| 1 | Mod and Python builds in CI | Both pass, ≤ 10 min | GitHub Actions run time | – |
-| 2 | Java → Python → Java round trip | Sample message unchanged | Automated test comparing every field | – |
-| 3 | Game launches with the empty mod | Mod listed as loaded, no crash | Client launch log | – |
-| 4 | Fresh clone builds | One documented command per project | Clone to an empty folder, run each command | – |
+| 1 | Mod and Python builds in CI | Both pass, ≤ 10 min | GitHub Actions run time | **Pass:** 1 min 7 s; mod 63 s, Python 11 s ([run](https://github.com/xinthral/SensorAI/actions/runs/51135121983)) |
+| 2 | Java → Python → Java round trip | Sample message unchanged | Automated test comparing every field | **Pass:** every field equal, locally and in CI (`roundTripTest`) |
+| 3 | Game launches with the empty mod | Mod listed as loaded, no crash | Client launch log | **Pass:** reached the title screen with `sensorai 0.1.0` loaded, exited cleanly (`launch-test.ps1`) |
+| 4 | Fresh clone builds | One documented command per project | Clone to an empty folder, run each command | **Pass:** both commands succeeded (`fresh-clone.ps1`); Gradle and uv download caches were already warm |

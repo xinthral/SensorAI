@@ -10,10 +10,10 @@ Size is relative effort: S, M or L. "Needs" lists what must be finished first.
 
 | Done | ID | Work package | Size | Needs |
 |---|---|---|---|---|
-| [ ] | 1.1 | Pin Minecraft, Fabric Loader, Fabric API and Loom versions | S | – |
-| [ ] | 1.2 | Create `mod/` Gradle project and `ml/` Python project | S | 1.1 |
-| [ ] | 1.3 | Define versioned `proto/` schema v0; generate Java and Python code | M | 1.2 |
-| [ ] | 1.4 | CI: build the mod, lint and unit-test Python | S | 1.2 |
+| [x] | 1.1 | Pin Minecraft, Fabric Loader, Fabric API and Loom versions | S | – |
+| [x] | 1.2 | Create `mod/` Gradle project and `ml/` Python project | S | 1.1 |
+| [x] | 1.3 | Define versioned `proto/` schema v0; generate Java and Python code | M | 1.2 |
+| [x] | 1.4 | CI: build the mod, lint and unit-test Python | S | 1.2 |
 
 ## 2. Mod: control and speed
 
