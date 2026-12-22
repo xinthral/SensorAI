@@ -16,11 +16,13 @@ import net.minecraft.world.level.levelgen.presets.WorldPresets;
 
 /**
  * For budget tests: {@code -Dsensorai.testWorld=<seed>} opens a new flat world without mobs or
- * weather. Resets start the player in the air, so every episode includes fall damage.
+ * weather. Resets start the player in the air, so every episode includes fall damage. Add
+ * {@code -Dsensorai.testTerrain=true} for a normal world with everything on instead.
  */
 final class TestWorld {
 	private static final Long SEED = Long.getLong("sensorai.testWorld");
-	static final int DROP_HEIGHT = SEED == null ? 0 : 8;
+	private static final boolean TERRAIN = Boolean.getBoolean("sensorai.testTerrain");
+	static final int DROP_HEIGHT = SEED == null || TERRAIN ? 0 : 8;
 	/** Opens the pause menu once the world is running, as losing window focus would. */
 	private static boolean pausePending = Boolean.getBoolean("sensorai.testPause");
 	private static boolean created;
@@ -37,6 +39,9 @@ final class TestWorld {
 	}
 
 	private static void quiet(MinecraftServer server) {
+		if (TERRAIN) {
+			return;
+		}
 		GameRules rules = server.overworld().getGameRules();
 		rules.set(GameRules.SPAWN_MOBS, false, server);
 		rules.set(GameRules.ADVANCE_WEATHER, false, server);
@@ -60,8 +65,8 @@ final class TestWorld {
 				"sensorai-test-" + System.currentTimeMillis(),
 				new LevelSettings("SensorAI test", GameType.SURVIVAL, LevelSettings.DifficultySettings.DEFAULT,
 						true, WorldDataConfiguration.DEFAULT),
-				new WorldOptions(SEED, false, false),
-				WorldPresets::createTestWorldDimensions,
+				new WorldOptions(SEED, TERRAIN, false),
+				TERRAIN ? WorldPresets::createNormalWorldDimensions : WorldPresets::createTestWorldDimensions,
 				screen);
 	}
 }

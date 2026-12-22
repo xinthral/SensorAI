@@ -28,6 +28,9 @@ public final class Lockstep {
 	private static final long TIMEOUT_NANOS = Integer.getInteger("sensorai.timeoutSeconds", 30) * 1_000_000_000L;
 	/** How long to wait for a request before drawing another frame, so the window stays responsive. */
 	private static final long POLL_MILLIS = 50;
+	/** The furthest the agent can ever see, in chunks. */
+	private static final int VIEW_DISTANCE = Integer.getInteger("sensorai.viewDistance", 8);
+	private static final int SIMULATION_DISTANCE = Integer.getInteger("sensorai.simulationDistance", 6);
 	/**
 	 * A reset respawns the player if needed, moves them to spawn, waits until the terrain there has
 	 * arrived, then places them again so every episode starts the same way however long that took.
@@ -37,16 +40,18 @@ public final class Lockstep {
 	private static final long TERRAIN_TIMEOUT_NANOS = 60_000_000_000L;
 	private static final long TERRAIN_POLL_NANOS = 5_000_000L;
 	private static final int TERRAIN_RADIUS_CHUNKS = 2;
-	private static final int MAX_TICKS_PER_FRAME = 10;
 
 	private static volatile TurnGate gate;
 
 	private final Bridge bridge;
+	private final Drawing drawing;
 	private Bridge.Client episodeClient;
 	private long lastReplyNanos;
 	private long clientTickBase;
 	private long serverTickBase;
 	private boolean savedVsync;
+	private int savedViewDistance;
+	private int savedSimulationDistance;
 
 	// The request being carried out.
 	private Bridge.Request request;
@@ -57,6 +62,7 @@ public final class Lockstep {
 
 	Lockstep(Bridge bridge) {
 		this.bridge = bridge;
+		this.drawing = new Drawing(bridge.port());
 	}
 
 	public static boolean isActive() {
@@ -93,8 +99,9 @@ public final class Lockstep {
 		if (gate == null) {
 			return normalTicks;
 		}
+		drawing.checkKey(mc);
 		if (request != null) {
-			return MAX_TICKS_PER_FRAME; // a reset still waiting for terrain
+			return ticksThisFrame(); // a reset waiting for terrain, or a step being watched
 		}
 		if (episodeClient != null && episodeClient != bridge.client()) {
 			endEpisode();
@@ -141,7 +148,27 @@ public final class Lockstep {
 		request = next;
 		ticksDone = 0;
 		startedNanos = System.nanoTime();
-		return Math.min(ticksWanted, MAX_TICKS_PER_FRAME);
+		return ticksThisFrame();
+	}
+
+	private int ticksThisFrame() {
+		return Math.min(ticksWanted - ticksDone, drawing.ticksPerFrame());
+	}
+
+	/** Whether particles and ambient effects can be left out because nobody is watching. */
+	public boolean skipsEffects() {
+		return gate != null && !drawing.isWatching();
+	}
+
+	/** False if this frame should be skipped. Work that sensing relies on is done either way. */
+	public boolean shouldDraw(Minecraft mc) {
+		if (gate == null || drawing.shouldDraw()) {
+			return true;
+		}
+		if (mc.level != null) {
+			mc.level.update(); // lighting, normally updated while drawing
+		}
+		return false;
 	}
 
 	/** Runs one client tick and, in lockstep, the server tick that follows it. */
@@ -153,6 +180,7 @@ public final class Lockstep {
 		if (request == null) {
 			return; // the step already ended early
 		}
+		drawing.pace();
 		boolean resetting = request.message().hasReset();
 		if (resetting) {
 			if (!prepareReset(mc)) {
@@ -277,6 +305,9 @@ public final class Lockstep {
 				request = null;
 				endEpisode();
 				mc.options.enableVsync().set(savedVsync);
+				mc.options.renderDistance().set(savedViewDistance);
+				mc.options.simulationDistance().set(savedSimulationDistance);
+				mc.updateTitle();
 				SensorAI.LOGGER.info("Lockstep off");
 			}
 			return false;
@@ -290,6 +321,11 @@ public final class Lockstep {
 		mc.gui.setScreen(null);
 		savedVsync = mc.options.enableVsync().get();
 		mc.options.enableVsync().set(false);
+		savedViewDistance = mc.options.renderDistance().get();
+		savedSimulationDistance = mc.options.simulationDistance().get();
+		mc.options.renderDistance().set(VIEW_DISTANCE);
+		mc.options.simulationDistance().set(SIMULATION_DISTANCE);
+		drawing.updateTitle(mc);
 		TurnGate opened = new TurnGate(mc.getSingleplayerServer());
 		gate = opened;
 		if (opened.waitUntilParked()) {

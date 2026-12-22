@@ -5,7 +5,7 @@ A Minecraft mod meant to expose sensory data for machine learning control. We al
 ## Overview
 The mod reports what a player could perceive and applies keyboard and mouse inputs. A Python project learns to play through it, aiming to unlock as many advancements as possible in a single life.
 
-**Status:** Sprint 2 done. Python can connect to the game, advance it step by step and move the player. The agent can't see the world yet, and nothing learns yet.
+**Status:** Sprint 3 done. Python can run four games at once, about 200 decisions per second in total, and move the player in each. The agent can't see the world yet, and nothing learns yet.
 
 ## Layout
 - [mod/](mod/README.md): the Minecraft mod (Java)

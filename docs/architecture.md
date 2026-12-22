@@ -46,9 +46,23 @@ Client and server run on separate threads, so each tick takes strict turns:
 3. The server ticks while the client waits.
 4. The mod waits for packets again, then the client applies what the server sent.
 
-The window draws one frame per step. While waiting for an action, it keeps drawing but nothing ticks. Lockstep starts when an agent first connects and stays on until the world closes.
+While waiting for an action, the window stays responsive but nothing ticks. Lockstep starts when an agent first connects and stays on until the world closes.
 
 The code is in `TurnGate` (the turns) and `Lockstep` (steps, resets and timeouts).
+
+## Drawing
+
+The agent never needs the picture, so games skip drawing in lockstep. Lighting still updates, because sensing depends on it. One frame every 5 seconds lets the GPU clean up. Particles, ambient effects and animated textures are skipped too.
+
+To watch a game, press **F9** in its window. Each press moves to the next mode:
+
+| Mode | What you see |
+|---|---|
+| Drawing off | A frame every 5 seconds |
+| Watching, full speed | Every tick, as fast as the game runs |
+| Watching, real time | Every tick, at normal game speed |
+
+When games are stepped together, a watched game slows down all the others.
 
 ## Reset
 
@@ -71,6 +85,23 @@ A reset replies with the first observation only when nearby chunks are loaded an
 | `sensorai.port` | 5555 |
 | `sensorai.ticksPerStep` | 4 |
 | `sensorai.timeoutSeconds` | 30 |
+| `sensorai.viewDistance` | 8 chunks; the furthest the agent can ever see |
+| `sensorai.simulationDistance` | 6 chunks |
+| `sensorai.watch` | `OFF`; also `FAST` or `REAL_TIME` |
+
+## Running several games
+
+`sensorai.games.Game` starts Minecraft directly from Python, with its own port, folder and memory limit, and stops it again. Call `export_launch()` once first: it builds the mod and records how to start it.
+
+```python
+from sensorai.games import Game, export_launch
+
+export_launch()
+with Game("game0", port=5571) as game, game.connect() as bridge:
+    bridge.reset()
+```
+
+Without a test-world setting, the game waits at the title screen until someone opens a world. Creating worlds on request is WBS 2.5.
 
 ## Logged data
 

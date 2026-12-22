@@ -111,3 +111,47 @@ Measured with `sprint2-budget.ps1` on an RTX 3080 PC. A step takes about 3.4 ms 
 - Movement and camera inputs work. Attack, use, items and menus are still to come (3.4, 3.5).
 - An agent dying mid-episode is handled but not yet tested in a real game. Add this to the S4 budget.
 - The trainer must not go silent for over 30 seconds mid-episode, for example during a long PPO update. Raise `sensorai.timeoutSeconds` if needed.
+
+### S3 Speed
+
+**Status:** closed 2026-12-22. All four budget lines passed, including gate G1.
+
+**Decisions**
+
+| Question | Answer | Why |
+|---|---|---|
+| Test world | Normal terrain with mobs | The most honest number for gate G1 |
+| Drawing | Off during training, with a watch mode for any one game | The agent never needs the picture |
+| World distance | 8 chunks loaded, 6 simulated; the agent can see at most 128 blocks | Enough to spot landmarks, much lighter than 16 and 12 |
+| Number of games | Measure 1, 2, 4, 6 and 8, then leave about two cores for training | The CPU has 8 cores, and each game keeps about one busy |
+| Lithium mod | Keep only if at least 10% faster and still repeatable | Avoids a dependency without a clear gain |
+
+**Budget agreed**
+
+| # | Metric | Limit | How it is measured | Result |
+|---|---|---|---|---|
+| 1 | Speed (gate G1) | ≥ 100 decisions/s in total | All games together, normal world with mobs | **Pass:** 204 decisions/s on average over 1 hour with 4 games; 90 in the slowest half-minute |
+| 2 | Memory | ≤ 4 GB RAM per game | Largest working set during the 1-hour run | **Pass:** 2.31 GB |
+| 3 | Stability | 1 hour without a hang or growing memory | Memory trend after warm-up, every reply on time | **Pass:** 735,724 steps and 2,128 deaths, no drift; peak memory 2.28 GB in the middle third, 2.31 GB in the last; slowest reply 0.7 s |
+| 4 | Still correct | Sprint 2 drift and repeatability checks pass | `sprint2-budget.ps1` with drawing off | **Pass:** no drift over 10,000 steps; 500 steps identical across two launches |
+
+Lines 1–3 were measured with `sprint3-budget.ps1 soak`, using random movement.
+
+**Number of games: 4.** That gives about 90% of the top speed and leaves CPU for training. Short runs on new terrain, from `sprint3-budget.ps1 sweep`:
+
+| Games | Decisions/s in total | CPU |
+|---|---|---|
+| 1 | 79 | 15% |
+| 2 | 117 | 23% |
+| **4** | **162** | **44%** |
+| 6 | 182 | 53% |
+| 8 | 177 | 70% |
+
+**Limits to remember**
+
+- Vision is still blank and the agent only moves at random. Re-measure G1 in S4, once sensing adds its cost.
+- Memory still rose slightly at the end of the hour (2.28 to 2.31 GB). Watch it during multi-day training.
+- Repeatability is still proven only on a flat world without mobs.
+- Lithium was not tested and is not used. The gate passed without it.
+- The F9 key was not pressed in a test. Both watching speeds were tested through the `sensorai.watch` setting: 4.9 steps/s in real time (5 expected) and 82 at full speed.
+- The 30-second silence limit is easy to hit when several games wait on each other. Decide in S4 or S5 whether to raise it.

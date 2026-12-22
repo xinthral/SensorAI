@@ -12,21 +12,6 @@ loom {
 			sourceSet sourceSets.client
 		}
 	}
-
-	// Two separate games on flat test worlds, for ml/scripts/sprint2_budget.py.
-	runs {
-		['A': 5561, 'B': 5562].each { name, port ->
-			register("bridge${name}") {
-				inherit client
-				runDir "run/bridge${name}"
-				property 'sensorai.port', "${port}"
-				property 'sensorai.testWorld', '12345'
-				property 'sensorai.blankVision', 'true'
-				property 'sensorai.testPause', "${name == 'B'}"
-				property 'sensorai.timeoutSeconds', name == 'B' ? '5' : '30'
-			}
-		}
-	}
 }
 
 // Adds the runClientGameTest task, which launches the real game, runs the checks and exits.
@@ -108,4 +93,20 @@ tasks.register('roundTripTest', Test) {
 // The license requires both files to travel with every copy.
 jar {
 	from('../LICENSE', '../THIRD_PARTY_NOTICES.md')
+}
+
+// Writes everything needed to start the game without Gradle, for ml/src/sensorai/games.py.
+tasks.register('exportLaunch') {
+	description = 'Writes build/launch.args and build/launch.java for starting games from Python.'
+	group = 'application'
+	notCompatibleWithConfigurationCache('reads another task')
+	def run = tasks.named('runClient').get()
+	dependsOn run.taskDependencies
+	doLast {
+		def quote = { '"' + it.toString().replace('\\', '\\\\').replace('"', '\\"') + '"' }
+		// The classpath is given below, so skip Loom's own argument file.
+		def args = run.allJvmArgs.findAll { !it.startsWith('@') } + ['-cp', run.classpath.asPath, run.mainClass.get()] + run.args
+		file('build/launch.args').text = args.collect(quote).join('\n')
+		file('build/launch.java').text = run.javaLauncher.get().executablePath.asFile.path
+	}
 }
