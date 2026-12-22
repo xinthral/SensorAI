@@ -17,6 +17,9 @@
 			"io.github.xinthral.sensorai.client.SensorAIClient"
 		]
 	},
+	"mixins": [
+		"sensorai.client.mixins.json"
+	],
 	"depends": {
 		"fabricloader": ">=0.20.1",
 		"minecraft": "26.4.1",

@@ -12,6 +12,21 @@ loom {
 			sourceSet sourceSets.client
 		}
 	}
+
+	// Two separate games on flat test worlds, for ml/scripts/sprint2_budget.py.
+	runs {
+		['A': 5561, 'B': 5562].each { name, port ->
+			register("bridge${name}") {
+				inherit client
+				runDir "run/bridge${name}"
+				property 'sensorai.port', "${port}"
+				property 'sensorai.testWorld', '12345'
+				property 'sensorai.blankVision', 'true'
+				property 'sensorai.testPause', "${name == 'B'}"
+				property 'sensorai.timeoutSeconds', name == 'B' ? '5' : '30'
+			}
+		}
+	}
 }
 
 // Adds the runClientGameTest task, which launches the real game, runs the checks and exits.

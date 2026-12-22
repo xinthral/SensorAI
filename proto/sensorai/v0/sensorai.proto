@@ -5,6 +5,8 @@
 // from the top left. Type numbers index the tables sent in HelloReply, where
 // entry 0 always means "nothing".
 //
+// On the wire, each message follows its length as a 4-byte little-endian integer.
+//
 // Bump SCHEMA_VERSION_CURRENT on every change to this file.
 syntax = "proto3";
 
@@ -15,7 +17,7 @@ option java_multiple_files = true;
 
 enum SchemaVersion {
   SCHEMA_VERSION_UNKNOWN = 0;
-  SCHEMA_VERSION_CURRENT = 1;
+  SCHEMA_VERSION_CURRENT = 2;
 }
 
 // ---- Envelopes ----
@@ -80,6 +82,8 @@ message StepReply {
   repeated Event events = 2;
   Telemetry telemetry = 3;
   bool dead = 4;
+  uint64 queue_nanos = 5;  // waiting for the previous frame to finish drawing
+  uint64 game_nanos = 6;   // running this step's ticks
 }
 
 // ---- Observation: what a player could perceive ----
@@ -247,4 +251,6 @@ message Telemetry {
   double y = 5;
   double z = 6;
   int64 seed = 7;
+  uint64 client_tick = 8;  // the game's own counters, since lockstep began
+  uint64 server_tick = 9;
 }

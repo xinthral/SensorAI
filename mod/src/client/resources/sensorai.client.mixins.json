@@ -1,0 +1,18 @@
+{
+	"required": true,
+	"package": "io.github.xinthral.sensorai.client.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"BlockableEventLoopInvoker",
+		"ConnectionAccessor",
+		"FramerateLimitTrackerMixin",
+		"KeyMappingAccessor",
+		"MinecraftAccessor",
+		"MinecraftMixin",
+		"MinecraftServerMixin",
+		"MouseHandlerMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}
