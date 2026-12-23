@@ -40,7 +40,7 @@ G1 means 1M decisions in under 3 hours. If it is missed, revisit rendering, inst
 | [ ] | 3.3 | GUI state | M | 1.3 |
 | [x] | 3.4 | Keyboard and mouse injection in the world | M | 1.3, 2.1 |
 | [ ] | 3.5 | Mouse and keyboard injection in GUIs | L | 3.3, 3.4 |
-| [ ] | 3.6 | Server events and telemetry | M | 1.3 |
+| [x] | 3.6 | Server events and telemetry | M | 1.3 |
 | [x] | 3.7 | Debug overlay showing what the agent sees | M | 3.1 |
 | [ ] | 3.8 | Record human play in the same format | M | 3.1, 3.2, 3.3, 3.5, 3.6 |
 
@@ -48,16 +48,16 @@ G1 means 1M decisions in under 3 hours. If it is missed, revisit rendering, inst
 
 | Done | ID | Work package | Size | Needs |
 |---|---|---|---|---|
-| [ ] | 4.1 | Gymnasium wrapper, then vectorized | M | G1, 2.4, 3.1, 3.2, 3.4 |
-| [ ] | 4.2 | Reward engine: config-driven, unit-tested, logs each component | M | 1.3 |
-| [ ] | 4.3 | Task definitions and curriculum scheduler | M | 2.4, 4.2 |
-| [ ] | 4.4 | Fake environment for testing without Minecraft | S | 1.3 |
+| [x] | 4.1 | Gymnasium wrapper, then vectorized | M | G1, 2.4, 3.1, 3.2, 3.4 |
+| [x] | 4.2 | Reward engine: config-driven, unit-tested, logs each component | M | 1.3 |
+| [x] | 4.3 | Task definitions and curriculum scheduler | M | 2.4, 4.2 |
+| [x] | 4.4 | Fake environment for testing without Minecraft | S | 1.3 |
 
 ## 5. Training
 
 | Done | ID | Work package | Size | Needs |
 |---|---|---|---|---|
-| [ ] | 5.1 | Random and scripted baselines | S | 4.1 |
+| [x] | 5.1 | Random and scripted baselines | S | 4.1 |
 | [ ] | 5.2 | PPO in readable, CleanRL style; check on a standard small environment first | M | 1.2 |
 | [ ] | 5.3 | Policy network: embeddings, ray encoder, inventory encoder, LSTM memory | L | 4.4, 5.2 |
 | [ ] | 5.4 | Checkpoints, resume, TensorBoard, saved config per run | M | 5.2 |

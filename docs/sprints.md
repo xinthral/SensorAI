@@ -23,11 +23,11 @@ Budgets are proposals until that sprint's Q&A confirms them.
 | S4 Senses and movement | 2.4, 3.1, 3.2, 3.4, 3.7 | Ray count and range? Mouse bins? What does a lesson area look like? | Sensing ≤ 5 ms per step; soft reset ≤ 1 s; still ≥ 100 decisions/s; no hidden blocks in the overlay |
 | S5 ML environment | 3.6, 4.1–4.4, 5.1 | Config format? How are tasks defined? | Every exploit test passes; no event or telemetry field in the observation; random baseline recorded for C0 and C1 |
 | S6 Trainer | 5.2–5.5 | Network size? Memory length? Which reference environment? | PPO solves the reference environment on 3 of 3 seeds; ≤ 8 GB GPU memory; a resumed run continues correctly |
-| S7 First win | 6.1, **G2** | Lesson layout? Shaping terms? | C0 and C1 gates within 5M decisions |
+| S7 First win | 2.5, 6.1, **G2** | When to switch to natural terrain? | C0 and C1 gates within 5M decisions; hard reset ≤ 30 s |
 | S8 GUI control | 3.3, 3.5, 3.8 | Cursor speed? How are slots represented? | A scripted agent crafts a table using only the action space; recorded play replays correctly; still ≥ 100 decisions/s |
 | S9 Crafting | 6.2, **G3**, 6.3 if needed | Starting inventories? When do we switch to demos? | C2–C4 gates within 20M decisions |
 | S10 Iron | 6.4, **G4** | How to chain lessons? How to stage night survival? | C5–C7 gates within 50M decisions; earlier stages stay within 10 points of their gates |
-| S11 Full game | 2.5, 6.5 | Episode length? Which seeds are held out? | Hard reset ≤ 30 s; median advancements per life beats the S10 agent on held-out seeds |
+| S11 Full game | 6.5 | Episode length? Which seeds are held out? | Median advancements per life beats the S10 agent on held-out seeds |
 
 At 100 decisions/s, 5M decisions take about 14 hours, 20M about 2.3 days and 50M about 5.8 days of continuous running.
 
@@ -205,3 +205,61 @@ Measured with `sprint4-budget.ps1`, `launch-test.ps1` and `sprint2-budget.ps1`. 
 - Only the open screen's type is reported, and nothing in it can be used until S8.
 - The F8 key was not pressed in a test. The overlay was checked by switching it on from code.
 - Repeatability is still proven only on flat worlds without mobs.
+
+### S5 ML environment
+
+**Status:** closed 2026-12-22. All six budget lines passed.
+
+**Decisions**
+
+| Question | Answer | Why |
+|---|---|---|
+| Config | One TOML file per lesson: area, success rule, time limit and reward values | Tuning needs no code, and runs are easy to compare |
+| First target (C0) | A tree trunk: within reach, with the crosshair on a log | Leads straight into chopping |
+| Time limit | 300 decisions, 1 game-minute | About nine times what the scripted agent needs |
+| Hints for C1 | Getting closer to the nearest trunk, turning towards it, and mining progress | Moving away takes the reward back, so loops earn nothing |
+| Moving to the next lesson | Only after a separate test of 100 episodes on held-out seeds | Stricter than trusting training scores |
+| Random agent | Two: a new action every decision, and one that keeps each choice for a random while. The better score counts | The first alone almost never mines a log, so beating it proves little |
+| Hard reset (2.5) | Moved from S11 to S7 | First needed when lessons move to natural terrain |
+
+How often to run the separate test is a setting. Start with every 250,000 decisions: the test takes at most 30,000, so it costs about a tenth of the time.
+
+**Budget agreed**
+
+| # | Metric | Limit | How it is measured | Result |
+|---|---|---|---|---|
+| 1 | Reward exploits | Every known one has a passing test | Unit tests of the reward engine | **Pass:** 12 tests, in `test_rewards.py` and `test_environment.py` |
+| 2 | Fair input | No event or telemetry can reach the agent's input | Automated test of the environment's observation | **Pass:** made-up events and telemetry changed nothing the agent sees |
+| 3 | Correct events | Breaking, picking up, damage and death each reported exactly once | Scripted run in a real game | **Pass:** in two launches. Placing, dropping and screens too |
+| 4 | Speed | ≥ 100 decisions/s in total | Four games through the learning environment, normal terrain with mobs | **Pass:** 185 decisions/s over 1 hour; 68 in the slowest half-minute |
+| 5 | Baselines | Random and scripted scores recorded for C0 and C1 | 100 episodes each | **Pass:** see below |
+| 6 | Long run | 1 hour, ≤ 4 GB per game, no hang or growing memory | As in S3, with sensing and the learning environment on | **Pass:** 666,540 steps, 2,122 deaths, no drift; at most 2.43 GB, and 2.34 GB in the last third |
+
+Measured with `sprint5-budget.ps1` and `check-ml.ps1`. The Sprint 2 and Sprint 4 lesson checks and the hidden-block test also still pass.
+
+**Scores to beat**, on held-out seeds, saved in [`baselines.json`](../ml/baselines.json):
+
+| Agent | C0: walk to a tree | C1: chop a tree |
+|---|---|---|
+| Random, new action every decision | 45% | 0% |
+| Random, keeps each choice for a while | 40% | 0% |
+| Scripted lumberjack | 90%, 9 decisions (median) | 99%, 41 decisions (median) |
+
+**Problems found and fixed**
+
+| Problem | Fix |
+|---|---|
+| The game refused to start: a setting's name had slipped into the list of mixins | Corrected the list. The Sprint 5 test now stops at once if a game fails to start |
+| The lumberjack scored 61% on C0, because it stopped to chop leaves while attacking was switched off | It walks on, and heads for the foot of the trunk |
+
+**Worth knowing**
+
+- **Dying unlocks an advancement.** In a 4-minute run with random agents, all 77 unlocks came from the hit that killed the player. None was rewarded.
+- **"5× the random agent" adds nothing for C1**, since both random agents score 0%. The 80% gate decides.
+
+**Limits to remember**
+
+- One round in the 1-hour run took 9.3 seconds instead of the usual fraction of a second. The cause is unknown; it stayed well within the 5-minute limit.
+- The scripted agent only just reaches C0's 90% gate. If training stalls just below it, check whether some of those lessons are harder than intended.
+- Crafting and smelting events haven't been seen in a real game yet, since screens can't be used until S8.
+- Rewards, hints and time limits are first guesses. Nothing has been trained with them.

@@ -1,11 +1,13 @@
 package io.github.xinthral.sensorai.client;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.worldgen.features.TreeFeatures;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -15,6 +17,8 @@ import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.FlatLevelSource;
 import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * A square of grass inside a fence, with natural oaks at random spots. Building it also undoes
@@ -41,6 +45,8 @@ final class LessonArea {
 	/** Where the player's feet go. */
 	private final BlockPos start;
 	final float startYaw;
+	/** Logs still standing when last checked. */
+	private List<BlockPos> logs = List.of();
 
 	LessonArea(ServerLevel level, int size, int treeCount, long seed) {
 		this.level = level;
@@ -78,6 +84,26 @@ final class LessonArea {
 		clear();
 		buildFence();
 		plantTrees();
+		findLogs();
+	}
+
+	/** The log nearest to the player's eyes, or null once none are left. */
+	BlockPos nearestLog(Vec3 eye) {
+		logs.removeIf(pos -> !level.getBlockState(pos).is(BlockTags.LOGS));
+		return logs.stream().min(Comparator.comparingDouble(pos -> distance(pos, eye))).orElse(null);
+	}
+
+	static double distance(BlockPos pos, Vec3 eye) {
+		return Math.sqrt(new AABB(pos).distanceToSqr(eye));
+	}
+
+	private void findLogs() {
+		logs = new ArrayList<>();
+		for (BlockPos pos : BlockPos.betweenClosed(start.offset(-half - MARGIN, 0, -half - MARGIN), start.offset(half + MARGIN, CLEAR_HEIGHT, half + MARGIN))) {
+			if (level.getBlockState(pos).is(BlockTags.LOGS)) {
+				logs.add(pos.immutable());
+			}
+		}
 	}
 
 	private void clear() {

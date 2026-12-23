@@ -15,23 +15,45 @@ from contextlib import ExitStack
 
 import numpy as np
 from budget_common import progress, report
-from lumberjack import Lumberjack
 from sprint3_budget import Players, start
 
+from sensorai.agents import Lumberjack
 from sensorai.arrays import unpack_slots, unpack_vision
 from sensorai.bridge import Bridge, BridgeError
-from sensorai.controls import nearest_turn
+from sensorai.controls import nearest_turn, to_message
 from sensorai.games import DEFAULT_HEAP_MB, Game, export_launch
+from sensorai.observations import encode
 from sensorai.v0 import sensorai_pb2 as pb
 
 RESETS = 60
 TREES_TO_CHOP = 20
 LESSON_PORT = 5563
+MAX_STEPS = 400
 
 
 def lesson_reset(seed: int) -> pb.ResetRequest:
     area = pb.LessonArea(size=24, trees=6)
     return pb.ResetRequest(kind=pb.ResetRequest.KIND_SOFT, seed=seed, task_id=1, area=area)
+
+
+def logs(bridge: Bridge, observation: pb.Observation) -> int:
+    slots = unpack_slots(observation.inventory.slots)
+    log = list(bridge.game.item_types).index(Lumberjack.LOG)
+    return int(slots.count[slots.item_id == log].sum())
+
+
+def chop_and_collect(bridge: Bridge, seed: int) -> int | None:
+    """Steps until a log is in the inventory, or None if it takes too long."""
+    lumberjack = Lumberjack(bridge.game)
+    observation = bridge.reset(lesson_reset(seed)).observation
+    for step in range(MAX_STEPS):
+        if logs(bridge, observation):
+            return step
+        reply = bridge.step(to_message(lumberjack.choose(encode(observation))))
+        if reply.dead:
+            return None
+        observation = reply.observation
+    return None
 
 
 def unclean(reply: pb.ResetReply) -> list[str]:
@@ -77,11 +99,9 @@ def check_resets(bridge: Bridge) -> tuple[bool, str]:
 
 
 def check_controls(bridge: Bridge) -> tuple[bool, str]:
-    lumberjack = Lumberjack(bridge)
     steps = []
     for seed in range(TREES_TO_CHOP):
-        reply = bridge.reset(lesson_reset(100 + seed))
-        steps.append(lumberjack.chop_and_collect(reply.observation))
+        steps.append(chop_and_collect(bridge, 100 + seed))
     done = [s for s in steps if s is not None]
     detail = f"{len(done)} of {TREES_TO_CHOP} lessons ended with a log in the inventory"
     if done:
@@ -108,25 +128,22 @@ def check_single_presses(bridge: Bridge) -> tuple[bool, str]:
 
 def check_use_and_drop(bridge: Bridge) -> tuple[bool, str]:
     """Places the log a lumberjack collected, gets another, and drops that."""
-    lumberjack = Lumberjack(bridge)
-
-    def logs(observation: pb.Observation) -> int:
-        slots = unpack_slots(observation.inventory.slots)
-        return int(slots.count[slots.item_id == lumberjack.log_item].sum())
-
+    log = list(bridge.game.item_types).index(Lumberjack.LOG)
     changes = []
     for action in (pb.Action(use=True), pb.Action(drop=True)):
-        if lumberjack.chop_and_collect(bridge.reset(lesson_reset(100)).observation) is None:
+        if chop_and_collect(bridge, 100) is None:
             return False, "no log to try it with"
         items = unpack_slots(bridge.step(pb.Action()).observation.inventory.slots).item_id
-        slot = int(np.argmax(items == lumberjack.log_item))  # saplings may come first
+        slot = int(np.argmax(items == log))  # saplings may come first
         before = bridge.step(pb.Action(hotbar=slot + 1)).observation
+        for _ in range(4):
+            before = bridge.step(pb.Action(mouse_x=45)).observation  # away from the tree
         for _ in range(6):
             # At the ground just ahead; the game won't place a block where the player stands.
             turn = nearest_turn(45 - before.body.pitch)
             before = bridge.step(pb.Action(mouse_y=turn)).observation
         after = bridge.step(action).observation
-        changes.append(logs(after) - logs(before))
+        changes.append(logs(bridge, after) - logs(bridge, before))
     return changes == [
         -1,
         -1,

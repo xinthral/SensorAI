@@ -17,7 +17,7 @@ option java_multiple_files = true;
 
 enum SchemaVersion {
   SCHEMA_VERSION_UNKNOWN = 0;
-  SCHEMA_VERSION_CURRENT = 3;
+  SCHEMA_VERSION_CURRENT = 4;
 }
 
 // ---- Envelopes ----
@@ -250,6 +250,7 @@ message EntityKilled {
 
 message AdvancementUnlocked {
   string advancement = 1;
+  uint32 depth = 2;  // steps from the root of its tab
 }
 
 message ScreenEvent {
@@ -261,8 +262,9 @@ message Death {
 }
 
 message Telemetry {
-  optional float target_distance = 1;
-  optional float target_angle = 2;
+  // The nearest log in the lesson area; unset without an area, or once none are left.
+  optional float target_distance = 1;  // blocks, from the eyes to the log's nearest point
+  optional float target_angle = 2;     // degrees between the view and the log's centre
   uint64 world_time = 3;
   double x = 4;
   double y = 5;

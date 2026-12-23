@@ -56,17 +56,17 @@ One choice per group, per decision.
 
 ## Events: for rewards and metrics only
 
-Each event carries its tick number.
+Each event carries its tick number. Only the agent's own actions count, not those of mobs or other players.
 
 | Event | Details |
 |---|---|
 | Block broken, block placed | Block type |
 | Item picked up, crafted, smelted | Item, count |
-| Item moved in GUI | Item, source slot, destination slot |
-| Damage taken | Amount, source (including starvation) |
-| Food eaten | Item |
+| Item moved in GUI | Item, source slot, destination slot. Not sent yet; comes with GUI control (WBS 3.5) |
+| Damage taken | Health actually lost, source (including starvation) |
+| Food eaten | Item. Cake is not reported, since it is eaten as a block |
 | Entity killed | Entity type |
-| Advancement unlocked | Advancement ID |
+| Advancement unlocked | Advancement ID, steps from the root of its tab. Hidden ones that only unlock recipes are left out |
 | Screen opened, closed | Screen type |
 | Death | Cause |
 
@@ -76,6 +76,6 @@ Sent once per step. It may contain hidden information, so it must never reach th
 
 | Field | Used for |
 |---|---|
-| Distance and angle to the lesson target | Approach shaping, C0 success |
+| Distance and angle to the nearest log in the lesson area | Hints for C0 and C1 |
 | World time | C6 night survival |
 | Position and seed | Replay and debugging |

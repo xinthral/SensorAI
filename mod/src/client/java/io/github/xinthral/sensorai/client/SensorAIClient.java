@@ -24,6 +24,7 @@ public final class SensorAIClient implements ClientModInitializer {
 		SensorAI.LOGGER.info("SensorAI loaded (schema version {})", SensorAI.SCHEMA_VERSION);
 		TestWorld.register();
 		Overlay.register();
+		EventLog.register();
 		try {
 			lockstep = new Lockstep(new Bridge(PORT, SensorAIClient::hello));
 			// Lets scripts stop exactly this game.

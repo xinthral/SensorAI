@@ -22,7 +22,7 @@ import net.minecraft.world.level.levelgen.presets.WorldPresets;
 final class TestWorld {
 	private static final Long SEED = Long.getLong("sensorai.testWorld");
 	private static final boolean TERRAIN = Boolean.getBoolean("sensorai.testTerrain");
-	static final int DROP_HEIGHT = SEED == null || TERRAIN ? 0 : 8;
+	static final int DROP_HEIGHT = SEED == null || TERRAIN ? 0 : Integer.getInteger("sensorai.testDrop", 8);
 	/** Opens the pause menu once the world is running, as losing window focus would. */
 	private static boolean pausePending = Boolean.getBoolean("sensorai.testPause");
 	private static boolean created;

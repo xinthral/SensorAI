@@ -25,7 +25,7 @@ final class EpisodeReset {
 	private static final int SAFE_TICKS = 100;
 
 	private final ServerLevel level;
-	private final LessonArea area;
+	final LessonArea area;
 
 	EpisodeReset(ServerLevel level, ResetRequest request) {
 		this.level = level;
