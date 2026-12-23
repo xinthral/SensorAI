@@ -344,3 +344,11 @@ Line 4 records three things:
 - **Race:** the trained, scripted and random agents play the same 100 test seeds. For each seed, the fewest decisions wins.
 
 How long a new world takes, and training speed, were offered as budget lines and not chosen. Both are still reported.
+
+**Training runs**
+
+| Run | Seed | First log | Passed C1 after | C1 test | C0 test |
+|---|---|---|---|---|---|
+| `g2-run1` | 1 | 276,920 decisions, 0.29 h | 502,240 decisions, 0.50 h | 100%; fastest 4.2 s, median 7.2 s | 100% |
+
+**Low video settings:** from run 2 on, games start with the lowest video settings. With four games this used about 5.4 GB of memory instead of 6.3 GB, and about 80 MB less on the graphics card. Speed and start-up time stayed the same. The agent's observations were identical in 10 test episodes of 15 random decisions each, so the learning setup hasn't changed and run 1 still counts.
