@@ -23,7 +23,7 @@ Budgets are proposals until that sprint's Q&A confirms them.
 | S4 Senses and movement | 2.4, 3.1, 3.2, 3.4, 3.7 | Ray count and range? Mouse bins? What does a lesson area look like? | Sensing ≤ 5 ms per step; soft reset ≤ 1 s; still ≥ 100 decisions/s; no hidden blocks in the overlay |
 | S5 ML environment | 3.6, 4.1–4.4, 5.1 | Config format? How are tasks defined? | Every exploit test passes; no event or telemetry field in the observation; random baseline recorded for C0 and C1 |
 | S6 Trainer | 5.2–5.5 | Network size? Memory length? Which reference environment? | PPO solves both practice tests on 3 of 3 seeds; ≤ 2^22 parameters and ≤ 8 GB GPU memory; ≥ 100 decisions/s including learning; 30-minute trial in the real game |
-| S7 First win | 2.5, 6.1, **G2** | When to switch to natural terrain? | C0 and C1 gates within 5M decisions; hard reset ≤ 30 s |
+| S7 First win | 2.5, 6.1, **G2** | When to switch to natural terrain? | C1 gate in 3 of 3 runs within 5M decisions each, C0 still ≥ 90%; scores on natural terrain and times to a log recorded; 20 new worlds in a row |
 | S8 GUI control | 3.3, 3.5, 3.8 | Cursor speed? How are slots represented? | A scripted agent crafts a table using only the action space; recorded play replays correctly; still ≥ 100 decisions/s |
 | S9 Crafting | 6.2, **G3**, 6.3 if needed | Starting inventories? When do we switch to demos? | C2–C4 gates within 20M decisions |
 | S10 Iron | 6.4, **G4** | How to chain lessons? How to stage night survival? | C5–C7 gates within 50M decisions; earlier stages stay within 10 points of their gates |
@@ -311,3 +311,36 @@ The mining hint now differs from the S5 decision that moving away always takes a
 - Three seeds is a small sample. Seed 1 passed C1 with 88%, close to the 80% gate.
 - Two runs with the same seed don't match exactly, because the graphics card adds up numbers in varying order.
 - Outside Windows, `pyproject.toml` installs PyTorch without graphics card support.
+
+### S7 First win
+
+**Status:** design Q&A done 2026-12-23; not built yet.
+
+**Decisions**
+
+| Question | Answer | Why |
+|---|---|---|
+| Natural terrain | After gate G2: test the winning agent there and record the score. Training there becomes its own lesson later | One hard thing at a time |
+| Patience | Stop and change something after 1 million decisions (about 1 hour) without progress on chopping | About five times what the fake world needed |
+| Number of runs | 3 of 3, each from nothing with its own random seed | Shows that training works reliably, not just once |
+| After a change | The count starts again: all three wins must use the same setup | Otherwise the result mixes setups |
+| Fresh worlds | A new world every 20 lives or so, with each life in between starting at a different spot | Variety without waiting for a world every time |
+| PC time | The owner gives the go-ahead before each training run | Each one keeps the PC busy for up to several hours |
+
+**Budget agreed**
+
+| # | Metric | Limit | How it is measured | Result |
+|---|---|---|---|---|
+| 1 | First win (gate G2) | C1 passed with ≥ 80% in 3 of 3 runs, each within 5 million decisions | Separate test: 100 episodes on held-out seeds, in real Minecraft | – |
+| 2 | Still walks to trees | ≥ 90% on C0 for each of the three final agents | Separate test after the run | – |
+| 3 | Natural terrain | Scores recorded, no pass mark | Best agent, both random agents and the lumberjack, 100 episodes each | – |
+| 4 | Time to a wood log | Recorded, no pass mark | See below | – |
+| 5 | New worlds | 20 in a row without a crash; ≤ 4 GB and no steady growth | One game | – |
+
+Line 4 records three things:
+
+- **Within an episode:** fastest and median game time from the start to a log, over the 100 test episodes.
+- **Learning:** decisions and hours until each run collects its very first log.
+- **Race:** the trained, scripted and random agents play the same 100 test seeds. For each seed, the fewest decisions wins.
+
+How long a new world takes, and training speed, were offered as budget lines and not chosen. Both are still reported.

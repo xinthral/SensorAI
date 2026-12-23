@@ -25,7 +25,7 @@ The highest-risk work, so it comes first.
 | [x] | 2.2 | Uncapped tick rate; minimal or no world rendering | L | 2.1 |
 | [x] | 2.3 | TCP bridge with timeouts and reconnect | M | 1.3 |
 | [x] | 2.4 | Soft reset | M | 2.1 |
-| [ ] | 2.5 | Hard reset with seed | M | 2.1 |
+| [x] | 2.5 | Hard reset with seed | M | 2.1 |
 | [x] | 2.6 | Several instances with separate ports and folders | M | 2.3 |
 | [x] | **G1** | **Gate: ≥ 100 decisions/s in total** | – | 2.2, 2.6 |
 

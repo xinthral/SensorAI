@@ -153,7 +153,7 @@ def check_use_and_drop(bridge: Bridge) -> tuple[bool, str]:
 def check_refusals(bridge: Bridge) -> tuple[bool, str]:
     refused = 0
     for request in (
-        pb.ResetRequest(kind=pb.ResetRequest.KIND_HARD),
+        pb.ResetRequest(kind=pb.ResetRequest.KIND_HARD, area=pb.LessonArea(size=24, trees=6)),
         pb.ResetRequest(area=pb.LessonArea(size=1000, trees=1)),
     ):
         try:

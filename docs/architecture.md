@@ -73,11 +73,15 @@ Press **F8** to show one dot per vision ray, coloured by what it met. A smaller 
 | Type | What happens | Used for |
 |---|---|---|
 | Soft | Teleport, reset inventory, experience, health, hunger and effects, revoke advancements. With a lesson area: also rebuild it, remove animals and items, and set a clear morning | Lessons |
-| Hard | Create a new world from a given seed (not built yet, WBS 2.5) | Full-game episodes |
+| Hard | Close the open world, create a new natural one from a given seed, then do a soft reset there. Takes about 7 seconds | Natural terrain, full-game episodes |
 
 A reset replies with the first observation only when nearby chunks are loaded and any open screen is closed.
 
 A lesson area is a square of grass inside a fence, with natural oaks at random spots. The reset's seed decides the spots and the start direction. Building one replaces everything there, so the mod refuses it outside flat worlds. Without a lesson area, a soft reset leaves the world's blocks, animals and time as they are, and only removes loose items and experience.
+
+**In natural worlds**, a reset can ask for a natural start: a clear morning on dry ground, at a spot the seed picks around the world's spawn, with a tree nearby if wanted. Every 20 seeds share a world, so most lives only move to a new spot. Digging from earlier lives stays.
+
+**Deleting worlds:** a hard reset deletes the world it replaces. It only does so for worlds the mod made itself (`sensorai-test-...`), and refuses if any other world is open.
 
 The player can't be hurt until the first observation is sent. Otherwise a mob waiting at spawn could hit before the agent's first decision.
 
@@ -110,7 +114,7 @@ with Game("game0", port=5571) as game, game.connect() as bridge:
     bridge.reset()
 ```
 
-Without a test-world setting, the game waits at the title screen until someone opens a world. Creating worlds on request is WBS 2.5.
+Without a test-world setting, the game waits at the title screen until someone opens a world.
 
 ## Learning environment
 

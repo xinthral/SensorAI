@@ -8,6 +8,7 @@ import io.github.xinthral.sensorai.client.mixin.MinecraftAccessor;
 import io.github.xinthral.sensorai.proto.ModMessage;
 import io.github.xinthral.sensorai.proto.Observation;
 import io.github.xinthral.sensorai.proto.ResetReply;
+import io.github.xinthral.sensorai.proto.ResetRequest;
 import io.github.xinthral.sensorai.proto.StepReply;
 import io.github.xinthral.sensorai.proto.Telemetry;
 import java.util.ArrayList;
@@ -47,6 +48,7 @@ public final class Lockstep {
 	private static final long TERRAIN_TIMEOUT_NANOS = 60_000_000_000L;
 	private static final long TERRAIN_POLL_NANOS = 5_000_000L;
 	private static final int TERRAIN_RADIUS_CHUNKS = 2;
+	private static final long NEW_WORLD_TIMEOUT_NANOS = 110_000_000_000L;
 
 	private static volatile TurnGate gate;
 
@@ -59,6 +61,8 @@ public final class Lockstep {
 	private final List<Runnable> savedOptions = new ArrayList<>();
 	private final Advancements advancements = new Advancements();
 	private int taskId;
+	/** A reset waiting for its new world to open. */
+	private Bridge.Request opening;
 
 	// The request being carried out.
 	private Bridge.Request request;
@@ -105,9 +109,15 @@ public final class Lockstep {
 			return 0;
 		}
 		if (gate == null) {
+			checkOpening();
 			return normalTicks;
 		}
 		drawing.checkKey(mc);
+		if (opening != null) {
+			Bridge.Request reset = opening;
+			opening = null;
+			return beginReset(mc, reset);
+		}
 		if (request != null) {
 			return ticksThisFrame(); // a reset waiting for terrain, or a step being watched
 		}
@@ -135,17 +145,11 @@ public final class Lockstep {
 	private int begin(Minecraft mc, Bridge.Request next) {
 		switch (next.message().getBodyCase()) {
 			case RESET -> {
-				ServerLevel overworld = gate.server.overworld();
-				String problem = EpisodeReset.problem(overworld, next.message().getReset());
-				if (problem != null) {
-					next.client().sendError(problem);
-					return 0;
+				if (next.message().getReset().getKind() != ResetRequest.Kind.KIND_HARD) {
+					return beginReset(mc, next);
 				}
-				reset = new EpisodeReset(overworld, next.message().getReset());
-				mc.gui.setScreen(null);
-				AgentInput.release(mc);
-				ticksWanted = Integer.MAX_VALUE; // set once the player is restored
-				restored = false;
+				replaceWorld(mc, next);
+				return 0;
 			}
 			case STEP -> {
 				if (episodeClient == null) {
@@ -160,10 +164,49 @@ public final class Lockstep {
 				return 0;
 			}
 		}
+		return start(next);
+	}
+
+	private int beginReset(Minecraft mc, Bridge.Request next) {
+		ServerLevel overworld = gate.server.overworld();
+		String problem = EpisodeReset.problem(overworld, next.message().getReset());
+		if (problem != null) {
+			next.client().sendError(problem);
+			return 0;
+		}
+		reset = new EpisodeReset(overworld, next.message().getReset());
+		mc.gui.setScreen(null);
+		AgentInput.release(mc);
+		ticksWanted = Integer.MAX_VALUE; // set once the player is restored
+		restored = false;
+		return start(next);
+	}
+
+	private int start(Bridge.Request next) {
 		request = next;
 		ticksDone = 0;
 		startedNanos = System.nanoTime();
 		return ticksThisFrame();
+	}
+
+	/** Runs the game normally until the new world is ready; the reset then goes on there. */
+	private void replaceWorld(Minecraft mc, Bridge.Request next) {
+		String problem = next.message().getReset().hasArea() ? "A lesson area needs a flat world" : Worlds.problem(gate.server);
+		if (problem != null) {
+			next.client().sendError(problem);
+			return;
+		}
+		closeGate(mc);
+		opening = next;
+		startedNanos = System.nanoTime();
+		Worlds.replace(mc, next.message().getReset().getWorldSeed());
+	}
+
+	private void checkOpening() {
+		if (opening != null && System.nanoTime() - startedNanos > NEW_WORLD_TIMEOUT_NANOS) {
+			opening.client().sendError("The new world did not open in time");
+			opening = null;
+		}
 	}
 
 	private int ticksThisFrame() {
@@ -239,7 +282,11 @@ public final class Lockstep {
 			mc.player.respawn();
 			mc.gui.setScreen(null);
 		} else if (ticksDone == RESET_MOVE_AT_TICK) {
-			gate.server.submit(reset::restoreWorld).join();
+			String problem = gate.server.submit(reset::restoreWorld).join();
+			if (problem != null) {
+				abandonReset(problem);
+				return false;
+			}
 			restorePlayer(mc);
 		} else if (ticksDone > RESET_MOVE_AT_TICK && !restored) {
 			if (terrainArrived(mc)) {
@@ -247,14 +294,19 @@ public final class Lockstep {
 				restored = true;
 				ticksWanted = ticksDone + RESET_SETTLE_TICKS;
 			} else if (System.nanoTime() - startedNanos > TERRAIN_TIMEOUT_NANOS) {
-				request.client().sendError("The terrain at spawn did not load in time");
-				request = null;
+				abandonReset("The terrain at the start did not load in time");
 				return false;
 			} else {
 				LockSupport.parkNanos(TERRAIN_POLL_NANOS); // loading takes time, not ticks
 			}
 		}
 		return true;
+	}
+
+	private void abandonReset(String problem) {
+		request.client().sendError(problem);
+		request = null;
+		endEpisode();
 	}
 
 	private void restorePlayer(Minecraft mc) {
@@ -348,18 +400,22 @@ public final class Lockstep {
 		option.set(value);
 	}
 
+	private void closeGate(Minecraft mc) {
+		gate.release();
+		gate = null;
+		request = null;
+		endEpisode();
+		savedOptions.forEach(Runnable::run);
+		savedOptions.clear();
+		mc.updateTitle();
+		SensorAI.LOGGER.info("Lockstep off");
+	}
+
 	/** True if lockstep was just switched on; ticking then starts with the next frame. */
 	private boolean updateGate(Minecraft mc) {
 		if (gate != null) {
 			if (mc.level == null || mc.getSingleplayerServer() != gate.server || !gate.server.isRunning()) {
-				gate.release();
-				gate = null;
-				request = null;
-				endEpisode();
-				savedOptions.forEach(Runnable::run);
-				savedOptions.clear();
-				mc.updateTitle();
-				SensorAI.LOGGER.info("Lockstep off");
+				closeGate(mc);
 			}
 			return false;
 		}

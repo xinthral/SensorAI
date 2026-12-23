@@ -104,6 +104,9 @@ class Trainer:
         )
         self.decisions = 0
         self.best = (-1, -1.0)  # lessons passed, success in the next one
+        self.hours = 0.0  # spent training, tests included
+        # When each lesson first succeeded: decisions and hours of training.
+        self.firsts: dict[str, dict[str, float]] = {}
         self.scores: list[tuple[int, Score]] = []
         self._episodes: deque[dict] = deque(maxlen=100)
         self._new: list[dict] = []
@@ -142,9 +145,11 @@ class Trainer:
         learned = time.perf_counter()
         count = batch.rewards.numel()
         self.decisions += count
+        self.hours += (learned - began) / 3600
         report["decisions_per_second"] = count / (learned - began)
         report["share_of_time_learning"] = (learned - played) / (learned - began)
         self._write(report)
+        self._note_firsts()
         if self.curriculum.test_due(self.decisions):
             self.test()
         if time.monotonic() - self._saved_at >= 60 * self.config.minutes_between_checkpoints:
@@ -153,9 +158,11 @@ class Trainer:
 
     def test(self) -> Score:
         """The separate test that decides whether to move on."""
+        began = time.perf_counter()
         lesson, stage = self.curriculum.current, self.curriculum.stage
         seeds = held_out_seeds(self.config.test_episodes)
         score = evaluate(self.bridges, lesson, PolicyAgent(self.learner.network), seeds)
+        self.hours += (time.perf_counter() - began) / 3600
         passed = self.curriculum.tested(score, self.decisions)
         self.scores.append((self.decisions, score))
         self.log.add_scalar(f"test/{lesson.name}", score.success, self.decisions)
@@ -183,6 +190,8 @@ class Trainer:
             "learner": self.learner.state_dict(),
             "curriculum": self.curriculum.state_dict(),
             "best": self.best,
+            "hours": self.hours,
+            "firsts": self.firsts,
             "tables": self.tables,
         }
         partial = path.with_suffix(".partial")
@@ -203,7 +212,25 @@ class Trainer:
         self.curriculum.load_state_dict(state["curriculum"])
         self.decisions = state["decisions"]
         self.best = tuple(state["best"])
+        self.hours = state["hours"]
+        self.firsts = state["firsts"]
         print(f"continuing after {self.decisions:,} decisions", flush=True)
+
+    def _note_firsts(self) -> None:
+        for episode in self._new:
+            lesson = episode["lesson"]
+            if episode["success"] and lesson not in self.firsts:
+                self.firsts[lesson] = {"decisions": self.decisions, "hours": self.hours}
+                print(
+                    f"first success in {lesson} after {self.decisions:,} decisions, "
+                    f"{self.hours:.2f} hours",
+                    flush=True,
+                )
+        self._new = []
+
+    def success_rate(self) -> float | None:
+        """Over the last 100 training episodes of the current lesson; None before that many."""
+        return self.curriculum.success_rate(self.curriculum.current)
 
     def _finished(self, info: dict) -> None:
         episode = info["episode"]
@@ -232,8 +259,8 @@ class Trainer:
                 add(f"{name}/reward_{part}", total / len(recent))
         with (self.folder / "episodes.jsonl").open("a", encoding="utf-8") as file:
             for episode in self._new:
-                file.write(json.dumps({"decisions_so_far": self.decisions} | episode) + "\n")
-        self._new = []
+                so_far = {"decisions_so_far": self.decisions, "hours_so_far": round(self.hours, 4)}
+                file.write(json.dumps(so_far | episode) + "\n")
 
     def _describe(self, game: pb.HelloReply) -> dict:
         return {
