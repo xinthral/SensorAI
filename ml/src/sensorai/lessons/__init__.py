@@ -33,6 +33,7 @@ class Success:
 
     crosshair_on_target: bool = False
     picked_up: tuple[str, ...] = ()
+    crafted: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -67,6 +68,7 @@ class Lesson:
     disabled: tuple[str, ...] = ()
     area: Area | None = None
     start: Start | None = None
+    items: dict[str, int] = field(default_factory=dict)  # to begin with, in random slots
     task: int | None = None
     success: Success = Success()
 
@@ -89,6 +91,8 @@ class Lesson:
         if self.start:
             request.start.spread = self.start.spread
             request.start.tree_within = self.start.tree_within
+        for item, count in self.items.items():
+            request.items.add(item=item, count=count)
         return request
 
 
@@ -144,6 +148,8 @@ def _check(lesson: Lesson) -> None:
         problems.append("a lesson has an area or a natural start, not both")
     if lesson.stage is not None and lesson.gate is None:
         problems.append("a stage needs a gate")
+    if any(not 1 <= count <= 64 for count in lesson.items.values()):
+        problems.append("a lesson can start with 1 to 64 of an item")
     for name in lesson.disabled:
         if name not in GROUPS:
             problems.append(f"no control is called {name!r}")

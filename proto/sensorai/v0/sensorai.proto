@@ -17,7 +17,7 @@ option java_multiple_files = true;
 
 enum SchemaVersion {
   SCHEMA_VERSION_UNKNOWN = 0;
-  SCHEMA_VERSION_CURRENT = 5;
+  SCHEMA_VERSION_CURRENT = 6;
 }
 
 // ---- Envelopes ----
@@ -77,6 +77,12 @@ message NaturalStart {
   uint32 tree_within = 2;  // a tree must stand this close, in blocks; 0 if it doesn't matter
 }
 
+// One stack in the player's inventory, in a slot picked by the reset's seed.
+message StartItem {
+  string item = 1;
+  uint32 count = 2;
+}
+
 message ResetRequest {
   enum Kind {
     KIND_UNSPECIFIED = 0;
@@ -89,6 +95,7 @@ message ResetRequest {
   LessonArea area = 4;  // rebuilt from scratch; needs a flat world
   NaturalStart start = 5;  // without this or an area, the player starts at the world's spawn
   int64 world_seed = 6;  // hard: replaces the open world by a new natural one
+  repeated StartItem items = 7;  // the inventory is empty otherwise
 }
 
 message ResetReply {
@@ -167,13 +174,15 @@ message Inventory {
   uint32 selected_hotbar = 2;  // 0-8
 }
 
+// Positions are in slots, to the right and down from the middle of the screen. They mean the same
+// in a window of any size. Everything but the type stays unset without an inventory screen.
 message Gui {
   uint32 screen_type = 1;  // screen_types; 0 when no screen is open
-  float cursor_x = 2;      // 0-1 from the left
-  float cursor_y = 3;      // 0-1 from the top
-  optional uint32 hovered_slot = 4;
+  float cursor_x = 2;
+  float cursor_y = 3;
+  optional uint32 hovered_slot = 4;  // index into slots
   Slots slots = 5;
-  bytes slot_x = 6;  // float32 per slot, slot centre, same scale as the cursor
+  bytes slot_x = 6;  // float32 per slot, its middle
   bytes slot_y = 7;
   Slots carried = 8;  // exactly one slot
 }
@@ -207,8 +216,8 @@ message Action {
   bool drop = 8;
   uint32 hotbar = 9;  // 0 for no change, otherwise 1-9
   bool inventory = 10;
-  float mouse_x = 11;  // degrees in the world, screen fraction in a GUI
-  float mouse_y = 12;
+  float mouse_x = 11;  // to the right; degrees in the world, slots in an inventory screen
+  float mouse_y = 12;  // down
 }
 
 // ---- Rewards and metrics only: never shown to the policy ----

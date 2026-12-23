@@ -86,8 +86,16 @@ class NaturalStart(_message.Message):
     tree_within: int
     def __init__(self, spread: _Optional[int] = ..., tree_within: _Optional[int] = ...) -> None: ...
 
+class StartItem(_message.Message):
+    __slots__ = ("item", "count")
+    ITEM_FIELD_NUMBER: _ClassVar[int]
+    COUNT_FIELD_NUMBER: _ClassVar[int]
+    item: str
+    count: int
+    def __init__(self, item: _Optional[str] = ..., count: _Optional[int] = ...) -> None: ...
+
 class ResetRequest(_message.Message):
-    __slots__ = ("kind", "seed", "task_id", "area", "start", "world_seed")
+    __slots__ = ("kind", "seed", "task_id", "area", "start", "world_seed", "items")
     class Kind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
         __slots__ = ()
         KIND_UNSPECIFIED: _ClassVar[ResetRequest.Kind]
@@ -102,13 +110,15 @@ class ResetRequest(_message.Message):
     AREA_FIELD_NUMBER: _ClassVar[int]
     START_FIELD_NUMBER: _ClassVar[int]
     WORLD_SEED_FIELD_NUMBER: _ClassVar[int]
+    ITEMS_FIELD_NUMBER: _ClassVar[int]
     kind: ResetRequest.Kind
     seed: int
     task_id: int
     area: LessonArea
     start: NaturalStart
     world_seed: int
-    def __init__(self, kind: _Optional[_Union[ResetRequest.Kind, str]] = ..., seed: _Optional[int] = ..., task_id: _Optional[int] = ..., area: _Optional[_Union[LessonArea, _Mapping]] = ..., start: _Optional[_Union[NaturalStart, _Mapping]] = ..., world_seed: _Optional[int] = ...) -> None: ...
+    items: _containers.RepeatedCompositeFieldContainer[StartItem]
+    def __init__(self, kind: _Optional[_Union[ResetRequest.Kind, str]] = ..., seed: _Optional[int] = ..., task_id: _Optional[int] = ..., area: _Optional[_Union[LessonArea, _Mapping]] = ..., start: _Optional[_Union[NaturalStart, _Mapping]] = ..., world_seed: _Optional[int] = ..., items: _Optional[_Iterable[_Union[StartItem, _Mapping]]] = ...) -> None: ...
 
 class ResetReply(_message.Message):
     __slots__ = ("observation", "telemetry", "advancements")

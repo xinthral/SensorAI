@@ -33,6 +33,8 @@ final class LessonArea {
 	private static final int DIRT_DEPTH = 2;
 	private static final int TREE_SPACING = 5;
 	private static final int FREE_AROUND_START = 4;
+	/** A short oak has leaves at head height this far out, which would make the player crawl. */
+	private static final int LEAF_REACH = 2;
 	private static final int TRIES_PER_TREE = 50;
 	/** No drops or neighbour reactions. */
 	private static final int QUIETLY = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
@@ -152,7 +154,7 @@ final class LessonArea {
 		List<BlockPos> planted = new ArrayList<>();
 		for (int tries = 0; planted.size() < treeCount && tries < treeCount * TRIES_PER_TREE; tries++) {
 			BlockPos spot = start.offset(random.nextInt(2 * half - 1) - half + 1, 0, random.nextInt(2 * half - 1) - half + 1);
-			boolean free = spot.distManhattan(start) >= FREE_AROUND_START
+			boolean free = spot.distManhattan(start) >= FREE_AROUND_START && spot.distChessboard(start) > LEAF_REACH
 					&& planted.stream().allMatch(other -> other.distManhattan(spot) >= TREE_SPACING);
 			if (free && oak.place(level, level.getChunkSource().getGenerator(), random, spot)) {
 				planted.add(spot);

@@ -1,18 +1,23 @@
 package io.github.xinthral.sensorai.client;
 
 import io.github.xinthral.sensorai.proto.ResetRequest;
+import io.github.xinthral.sensorai.proto.StartItem;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.AdvancementProgress;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.clock.WorldClocks;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -21,6 +26,10 @@ import net.minecraft.world.phys.Vec3;
 /** A soft reset: a fresh player and, if asked for, a rebuilt lesson area. Server thread only. */
 final class EpisodeReset {
 	private static final long MORNING = 1000;
+	/** The hotbar and the three rows above it. */
+	private static final int MAIN_SLOTS = 36;
+	/** Keeps the choice of slots independent of the trees. */
+	private static final long ITEM_SALT = 0x5EED_17E5L;
 	/** Longer than any reset; ended by {@link #finish}. */
 	private static final int SAFE_TICKS = 100;
 
@@ -39,6 +48,15 @@ final class EpisodeReset {
 
 	/** Why this request can't be carried out, or null. */
 	static String problem(ServerLevel level, ResetRequest request) {
+		if (request.getItemsCount() > MAIN_SLOTS) {
+			return "At most " + MAIN_SLOTS + " kinds of items fit in the inventory";
+		}
+		for (StartItem item : request.getItemsList()) {
+			Item type = item(item);
+			if (type == null || item.getCount() < 1 || item.getCount() > type.getDefaultMaxStackSize()) {
+				return "Can't start with " + item.getCount() + " of " + item.getItem();
+			}
+		}
 		if (request.hasArea() && request.hasStart()) {
 			return "Ask for a lesson area or a natural start, not both";
 		}
@@ -75,6 +93,7 @@ final class EpisodeReset {
 		player.inventoryMenu.getCraftSlots().clearContent();
 		player.getInventory().clearContent();
 		player.getInventory().setSelectedSlot(0);
+		giveItems(player);
 		player.getEnderChestInventory().clearContent();
 		player.setExperienceLevels(0);
 		player.setExperiencePoints(0);
@@ -93,6 +112,24 @@ final class EpisodeReset {
 		player.getFoodData().setSaturation(5);
 		revokeAdvancements(player);
 		player.setInvulnerableTime(SAFE_TICKS); // a mob at spawn could hit before the first decision
+	}
+
+	/** One stack of each, in slots the seed picks. */
+	private void giveItems(ServerPlayer player) {
+		RandomSource random = RandomSource.create(request.getSeed() ^ ITEM_SALT);
+		for (StartItem item : request.getItemsList()) {
+			int slot;
+			do {
+				slot = random.nextInt(MAIN_SLOTS);
+			} while (!player.getInventory().getItem(slot).isEmpty());
+			player.getInventory().setItem(slot, new ItemStack(item(item), item.getCount()));
+		}
+	}
+
+	/** Null if there is no such item. */
+	private static Item item(StartItem item) {
+		Identifier id = Identifier.tryParse(item.getItem());
+		return id == null || !BuiltInRegistries.ITEM.containsKey(id) ? null : BuiltInRegistries.ITEM.getValue(id);
 	}
 
 	private BlockPos spawn() {

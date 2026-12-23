@@ -10,7 +10,7 @@ import net.minecraft.client.gui.screens.Screen;
 
 /**
  * Applies the agent's inputs as key states and presses, so the game treats them like a person's.
- * Moving a cursor in screens is WBS 3.5.
+ * In inventory screens, {@link Cursor} takes over.
  */
 final class AgentInput {
 	/** {@code Entity.turn} multiplies its arguments by this to get degrees. */
@@ -20,8 +20,8 @@ final class AgentInput {
 	private static Action current = NOTHING;
 	private static boolean attackHeld;
 	private static boolean useHeld;
-	/** The inventory key was just used to close a screen, so it must not open one too. */
-	private static boolean closedScreen;
+	/** This step's action was meant for an open screen, so it must not reach the world if that closes. */
+	private static boolean forScreen;
 
 	private AgentInput() {
 	}
@@ -34,13 +34,13 @@ final class AgentInput {
 	/** Once per step, before its first tick: turns the camera and handles single presses. */
 	static void begin(Minecraft mc, Action action) {
 		current = action;
-		closedScreen = false;
 		Screen screen = mc.gui.screen();
-		if (screen != null) {
-			// The inventory key also closes screens. Everything else in them needs WBS 3.5.
+		forScreen = screen != null;
+		if (forScreen) {
 			if (action.getInventory() && !(screen instanceof DeathScreen)) {
 				screen.onClose();
-				closedScreen = true;
+			} else if (Cursor.canUse(screen)) {
+				Cursor.act(mc, action);
 			}
 			return;
 		}
@@ -53,7 +53,7 @@ final class AgentInput {
 	 */
 	static void hold(Minecraft mc, boolean firstTick) {
 		// Like a person's, the agent's keys don't reach the world while a screen is open.
-		Action action = mc.gui.screen() == null ? current : NOTHING;
+		Action action = mc.gui.screen() == null && !forScreen ? current : NOTHING;
 		Options keys = mc.options;
 		set(keys.keyUp, action.getMove() == Action.Move.MOVE_FORWARD);
 		set(keys.keyDown, action.getMove() == Action.Move.MOVE_BACK);
@@ -70,7 +70,7 @@ final class AgentInput {
 		useHeld = action.getUse();
 
 		set(keys.keyDrop, false, firstTick && action.getDrop());
-		set(keys.keyInventory, false, firstTick && action.getInventory() && !closedScreen);
+		set(keys.keyInventory, false, firstTick && action.getInventory());
 		for (int i = 0; i < keys.keyHotbarSlots.length; i++) {
 			set(keys.keyHotbarSlots[i], false, firstTick && action.getHotbar() == i + 1);
 		}

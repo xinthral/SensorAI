@@ -2,6 +2,7 @@ package io.github.xinthral.sensorai.client;
 
 import com.google.protobuf.ByteString;
 import io.github.xinthral.sensorai.client.Vision.Seen;
+import io.github.xinthral.sensorai.client.mixin.ContainerScreenAccessor;
 import io.github.xinthral.sensorai.proto.Body;
 import io.github.xinthral.sensorai.proto.Context;
 import io.github.xinthral.sensorai.proto.Crosshair;
@@ -13,10 +14,14 @@ import io.github.xinthral.sensorai.proto.StatusEffect;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.List;
+import java.util.stream.IntStream;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -24,11 +29,13 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-/** Gathers one observation: only what the player could perceive. Screens are WBS 3.3. */
+/** Gathers one observation: only what the player could perceive. */
 final class Sensors {
 	/** Main inventory (hotbar first), then armor from the feet up, then the off hand. */
 	private static final int SLOTS = 41;
 	private static final int BREAK_STAGES = 10;
+	/** From an item picture's corner to its middle, in screen pixels. */
+	private static final double HALF_ITEM = 8;
 
 	private Sensors() {
 	}
@@ -40,14 +47,16 @@ final class Sensors {
 		if (mc.level.canSeeSky(BlockPos.containing(player.getEyePosition()))) {
 			context.setTimeOfDay((int) Math.floorMod(mc.level.getOverworldClockTime(), 24000L));
 		}
+		Gui gui = gui(mc);
+		ScreenCheck.expect(gui);
 		return Observation.newBuilder()
 				.setVision(pack(vision.look()))
 				.setCrosshair(crosshair(mc, vision))
 				.setBody(body(player))
 				.setInventory(Inventory.newBuilder()
-						.setSlots(slots(player))
+						.setSlots(slots(IntStream.range(0, SLOTS).mapToObj(player.getInventory()::getItem).toList()))
 						.setSelectedHotbar(player.getInventory().getSelectedSlot()))
-				.setGui(Gui.newBuilder().setScreenType(Types.of(mc.gui.screen())))
+				.setGui(gui)
 				.setContext(context)
 				.build();
 	}
@@ -124,12 +133,38 @@ final class Sensors {
 		return body.build();
 	}
 
-	private static Slots slots(LocalPlayer player) {
-		ByteBuffer item = buffer(SLOTS * 2);
-		ByteBuffer count = buffer(SLOTS);
-		ByteBuffer durability = buffer(SLOTS * 4);
-		for (int slot = 0; slot < SLOTS; slot++) {
-			ItemStack stack = player.getInventory().getItem(slot);
+	/** Nothing at all while no screen is open, and only the type for screens without slots. */
+	private static Gui gui(Minecraft mc) {
+		Gui.Builder gui = Gui.newBuilder().setScreenType(Types.of(mc.gui.screen()));
+		if (!(mc.gui.screen() instanceof AbstractContainerScreen<?> screen)) {
+			return gui.build();
+		}
+		ContainerScreenAccessor place = (ContainerScreenAccessor) screen;
+		List<Slot> shown = screen.getMenu().slots.stream().filter(Slot::isActive).toList();
+		ByteBuffer x = buffer(shown.size() * 4);
+		ByteBuffer y = buffer(shown.size() * 4);
+		for (Slot slot : shown) {
+			x.putFloat((float) ((place.sensorai$left() + slot.x + HALF_ITEM - screen.width / 2.0) / Cursor.SLOT));
+			y.putFloat((float) ((place.sensorai$top() + slot.y + HALF_ITEM - screen.height / 2.0) / Cursor.SLOT));
+		}
+		SlotWidget hovered = place.sensorai$hoveredSlot();
+		if (hovered != null) {
+			gui.setHoveredSlot(shown.indexOf(hovered.slot()));
+		}
+		return gui.setCursorX((float) Cursor.x())
+				.setCursorY((float) Cursor.y())
+				.setSlots(slots(shown.stream().map(Slot::getItem).toList()))
+				.setSlotX(ByteString.copyFrom(x.flip()))
+				.setSlotY(ByteString.copyFrom(y.flip()))
+				.setCarried(slots(List.of(screen.getMenu().getCarried())))
+				.build();
+	}
+
+	private static Slots slots(List<ItemStack> stacks) {
+		ByteBuffer item = buffer(stacks.size() * 2);
+		ByteBuffer count = buffer(stacks.size());
+		ByteBuffer durability = buffer(stacks.size() * 4);
+		for (ItemStack stack : stacks) {
 			item.putShort((short) Types.of(stack));
 			count.put((byte) stack.getCount());
 			durability.putFloat(stack.isDamageableItem() ? 1 - (float) stack.getDamageValue() / stack.getMaxDamage() : 1);
