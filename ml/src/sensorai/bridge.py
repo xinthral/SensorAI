@@ -36,8 +36,15 @@ class Bridge:
 
     def reset(self, request: pb.ResetRequest | None = None) -> pb.ResetReply:
         """Starts an episode. Waits for the world to finish loading if needed."""
-        request = request or pb.ResetRequest(kind=pb.ResetRequest.KIND_SOFT)
-        return self._ask(pb.AgentMessage(reset=request), "reset")
+        self.send_reset(request or pb.ResetRequest(kind=pb.ResetRequest.KIND_SOFT))
+        return self.receive_reset()
+
+    def send_reset(self, request: pb.ResetRequest) -> None:
+        """First half of `reset`, so several games can work at the same time."""
+        self._send(pb.AgentMessage(reset=request))
+
+    def receive_reset(self) -> pb.ResetReply:
+        return self._receive("reset")
 
     def step(self, action: pb.Action) -> pb.StepReply:
         """Holds `action` for one step. After `dead`, reset before stepping again."""

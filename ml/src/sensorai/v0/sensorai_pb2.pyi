@@ -369,10 +369,12 @@ class EntityKilled(_message.Message):
     def __init__(self, entity: _Optional[str] = ...) -> None: ...
 
 class AdvancementUnlocked(_message.Message):
-    __slots__ = ("advancement",)
+    __slots__ = ("advancement", "depth")
     ADVANCEMENT_FIELD_NUMBER: _ClassVar[int]
+    DEPTH_FIELD_NUMBER: _ClassVar[int]
     advancement: str
-    def __init__(self, advancement: _Optional[str] = ...) -> None: ...
+    depth: int
+    def __init__(self, advancement: _Optional[str] = ..., depth: _Optional[int] = ...) -> None: ...
 
 class ScreenEvent(_message.Message):
     __slots__ = ("screen",)

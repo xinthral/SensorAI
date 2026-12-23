@@ -17,10 +17,12 @@ import java.util.concurrent.locks.LockSupport;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.gui.screens.LevelLoadingScreen;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.Connection;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Advances the game only when the agent asks. Everything here runs on the client thread.
@@ -225,6 +227,7 @@ public final class Lockstep {
 		((BlockableEventLoopInvoker) mc).sensorai$runAllTasks();
 
 		ticksDone++;
+		EventLog.checkScreen(mc.gui.screen(), ((MinecraftAccessor) mc).sensorai$clientTickCount() - clientTickBase);
 		if (ticksDone >= ticksWanted || !resetting && mc.player.isDeadOrDying()) {
 			finish(mc, resetting);
 		}
@@ -275,6 +278,7 @@ public final class Lockstep {
 		long finished = System.nanoTime();
 		if (resetting) {
 			gate.server.submit(() -> reset.finish(serverPlayer())).join();
+			EventLog.start(serverTickBase);
 			taskId = request.message().getReset().getTaskId();
 		}
 		updateLight(mc);
@@ -290,6 +294,7 @@ public final class Lockstep {
 			boolean dead = mc.player.isDeadOrDying();
 			reply.setStep(StepReply.newBuilder()
 					.setObservation(observation)
+					.addAllEvents(EventLog.take())
 					.setTelemetry(telemetry)
 					.setDead(dead)
 					.setQueueNanos(startedNanos - request.receivedNanos())
@@ -307,7 +312,15 @@ public final class Lockstep {
 
 	private Telemetry telemetry(Minecraft mc) {
 		ServerPlayer player = serverPlayer();
-		return Telemetry.newBuilder()
+		Telemetry.Builder telemetry = Telemetry.newBuilder();
+		BlockPos target = reset.area == null ? null : reset.area.nearestLog(player.getEyePosition());
+		if (target != null) {
+			Vec3 towards = Vec3.atCenterOf(target).subtract(player.getEyePosition()).normalize();
+			double cosine = Math.clamp(towards.dot(mc.player.getViewVector(1)), -1, 1);
+			telemetry.setTargetDistance((float) LessonArea.distance(target, player.getEyePosition()))
+					.setTargetAngle((float) Math.toDegrees(Math.acos(cosine)));
+		}
+		return telemetry
 				.setWorldTime(player.level().getGameTime())
 				.setX(player.getX())
 				.setY(player.getY())
@@ -324,6 +337,7 @@ public final class Lockstep {
 	}
 
 	private void endEpisode() {
+		EventLog.stop();
 		episodeClient = null;
 		AgentInput.release(Minecraft.getInstance());
 	}

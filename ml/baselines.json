@@ -1,0 +1,54 @@
+{
+  "c0_find_tree": {
+    "random": {
+      "lesson": "c0_find_tree",
+      "episodes": 100,
+      "success": 0.45,
+      "decisions": 96,
+      "reward": -0.3215380704996377,
+      "deaths": 0
+    },
+    "sticky_random": {
+      "lesson": "c0_find_tree",
+      "episodes": 100,
+      "success": 0.4,
+      "decisions": 145.0,
+      "reward": -0.421265694316449,
+      "deaths": 0
+    },
+    "lumberjack": {
+      "lesson": "c0_find_tree",
+      "episodes": 100,
+      "success": 0.9,
+      "decisions": 9.0,
+      "reward": 0.567652102797289,
+      "deaths": 0
+    }
+  },
+  "c1_chop_tree": {
+    "random": {
+      "lesson": "c1_chop_tree",
+      "episodes": 100,
+      "success": 0.0,
+      "decisions": null,
+      "reward": -0.9346167855187165,
+      "deaths": 0
+    },
+    "sticky_random": {
+      "lesson": "c1_chop_tree",
+      "episodes": 100,
+      "success": 0.0,
+      "decisions": null,
+      "reward": -0.9227836132105067,
+      "deaths": 0
+    },
+    "lumberjack": {
+      "lesson": "c1_chop_tree",
+      "episodes": 100,
+      "success": 0.99,
+      "decisions": 41,
+      "reward": 1.1072643229697443,
+      "deaths": 0
+    }
+  }
+}

@@ -112,6 +112,24 @@ with Game("game0", port=5571) as game, game.connect() as bridge:
 
 Without a test-world setting, the game waits at the title screen until someone opens a world. Creating worlds on request is WBS 2.5.
 
+## Learning environment
+
+`sensorai.environment` turns running games into a standard [Gymnasium](https://gymnasium.farama.org/) environment: `SensorAIEnv` for one game, `SensorAIVectorEnv` for several stepped together.
+
+| Module | Job |
+|---|---|
+| `lessons` | Reads and checks the lesson files |
+| `observations` | Turns the mod's observation, and nothing else, into arrays for the policy |
+| `controls` | The agent's choices, which of them are allowed now, and the message to the mod |
+| `rewards` | Turns events and telemetry into rewards, split by reason |
+| `curriculum` | Picks each episode's lesson and seed, fades hints, moves on after a passed test |
+| `agents`, `evaluation` | Random and scripted agents, and scoring on held-out seeds |
+| `fake` | A tiny stand-in for the game, so all of this can be tested without Minecraft |
+
+- **Not for the policy:** `info` holds events, telemetry and, at the end, the episode summary. Only its `action_mask` may be used to choose actions.
+- **Seeds:** training uses 0 to 999,999 and the separate tests start at 1,000,000.
+- **Choices that aren't allowed** are replaced by doing nothing.
+
 ## Logged data
 
 - **Per episode:** seed, stage, reward by component, advancements with timestamps, survival time, cause of death
