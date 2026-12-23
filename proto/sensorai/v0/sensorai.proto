@@ -17,7 +17,7 @@ option java_multiple_files = true;
 
 enum SchemaVersion {
   SCHEMA_VERSION_UNKNOWN = 0;
-  SCHEMA_VERSION_CURRENT = 4;
+  SCHEMA_VERSION_CURRENT = 5;
 }
 
 // ---- Envelopes ----
@@ -71,6 +71,12 @@ message LessonArea {
   uint32 trees = 2;
 }
 
+// A life in a natural world: a clear morning on dry ground, at a spot picked by the reset's seed.
+message NaturalStart {
+  uint32 spread = 1;       // how far from the world's spawn, in blocks; further if nothing fits
+  uint32 tree_within = 2;  // a tree must stand this close, in blocks; 0 if it doesn't matter
+}
+
 message ResetRequest {
   enum Kind {
     KIND_UNSPECIFIED = 0;
@@ -78,9 +84,11 @@ message ResetRequest {
     KIND_HARD = 2;
   }
   Kind kind = 1;
-  int64 seed = 2;  // soft: tree positions and start direction
+  int64 seed = 2;  // tree positions, start spot and start direction
   uint32 task_id = 3;
-  LessonArea area = 4;  // soft: rebuilt from scratch; unset leaves the world as it is
+  LessonArea area = 4;  // rebuilt from scratch; needs a flat world
+  NaturalStart start = 5;  // without this or an area, the player starts at the world's spawn
+  int64 world_seed = 6;  // hard: replaces the open world by a new natural one
 }
 
 message ResetReply {

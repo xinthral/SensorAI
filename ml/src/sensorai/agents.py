@@ -59,12 +59,13 @@ class Lumberjack:
     """A scripted agent that walks to the nearest log, chops it and picks up what drops."""
 
     LOG = "minecraft:oak_log"
-    LEAVES = "minecraft:oak_leaves"
     DROP = "entity:minecraft:item"
 
     def __init__(self, game: pb.HelloReply):
         types = list(game.vision_types)
-        self.log, self.leaves, self.drop = map(types.index, (self.LOG, self.LEAVES, self.DROP))
+        self.logs = [i for i, name in enumerate(types) if name.endswith("_log")]
+        self.leaves = [i for i, name in enumerate(types) if name.endswith("_leaves")]
+        self.drops = [types.index(self.DROP)]
         self.yaw, self.pitch = controls.ray_angles(game)
 
     def act(self, observations, masks, started, seeds=None) -> np.ndarray:
@@ -76,13 +77,13 @@ class Lumberjack:
 
     def choose(self, seen: dict[str, np.ndarray], can_attack: bool = True) -> np.ndarray:
         body = dict(zip(BODY, seen["body"].tolist(), strict=True))
-        if can_attack and body["in_reach"] and seen["crosshair_type"][0] in (self.log, self.leaves):
+        if can_attack and body["in_reach"] and seen["crosshair_type"][0] in self.logs + self.leaves:
             return controls.choices(attack=1)  # stand still and keep hitting
         # A log behind leaves is no use without chopping, but the foot of the trunk is in the open.
         target = (
-            self._nearest(seen, self.drop)
-            or self._nearest(seen, self.log, behind=can_attack)
-            or self._nearest(seen, self.log)
+            self._nearest(seen, self.drops)
+            or self._nearest(seen, self.logs, behind=can_attack)
+            or self._nearest(seen, self.logs)
         )
         if target is None:
             return controls.choices(mouse_x=20, mouse_y=-90 * body["pitch"])  # look around
@@ -96,13 +97,13 @@ class Lumberjack:
             jump=facing and distance > 2 and stuck,
         )
 
-    def _nearest(self, seen: dict[str, np.ndarray], type_id: int, behind: bool = True):
-        """Turn and distance to the nearest ray that met this type, or None.
+    def _nearest(self, seen: dict[str, np.ndarray], type_ids: list[int], behind: bool = True):
+        """Turn and distance to the nearest ray that met these types, or None.
 
         `behind` includes what is seen through leaves or grass.
         """
-        front = np.where(seen["vision_type"] == type_id, seen["vision"][0], np.inf)
-        back = np.where(seen["vision_back_type"] == type_id, seen["vision"][2], np.inf)
+        front = np.where(np.isin(seen["vision_type"], type_ids), seen["vision"][0], np.inf)
+        back = np.where(np.isin(seen["vision_back_type"], type_ids), seen["vision"][2], np.inf)
         if not behind:
             back = np.inf
         distance = np.minimum(front, back)

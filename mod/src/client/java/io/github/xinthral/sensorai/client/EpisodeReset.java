@@ -25,10 +25,13 @@ final class EpisodeReset {
 	private static final int SAFE_TICKS = 100;
 
 	private final ServerLevel level;
+	private final ResetRequest request;
 	final LessonArea area;
+	private NaturalStart start;
 
 	EpisodeReset(ServerLevel level, ResetRequest request) {
 		this.level = level;
+		this.request = request;
 		this.area = request.hasArea()
 				? new LessonArea(level, request.getArea().getSize(), request.getArea().getTrees(), request.getSeed())
 				: null;
@@ -36,19 +39,31 @@ final class EpisodeReset {
 
 	/** Why this request can't be carried out, or null. */
 	static String problem(ServerLevel level, ResetRequest request) {
-		if (request.getKind() == ResetRequest.Kind.KIND_HARD) {
-			return "Hard resets are not available yet";
+		if (request.hasArea() && request.hasStart()) {
+			return "Ask for a lesson area or a natural start, not both";
 		}
 		return request.hasArea() ? LessonArea.problem(level, request.getArea().getSize(), request.getArea().getTrees()) : null;
 	}
 
-	/** Lessons always start on a clear morning. Without an area, the world is left as it is. */
-	void restoreWorld() {
+	/**
+	 * Lessons always start on a clear morning. Without an area or natural start, the world is left
+	 * as it is. Returns what went wrong, or null.
+	 */
+	String restoreWorld() {
 		if (area != null) {
 			area.build();
+		}
+		if (request.hasStart()) {
+			start = NaturalStart.find(level, request);
+			if (start == null) {
+				return "This world has no suitable spot to start at near its spawn";
+			}
+		}
+		if (area != null || start != null) {
 			level.resetWeatherCycle();
 			level.clockManager().setTotalTicks(level.registryAccess().getOrThrow(WorldClocks.OVERWORLD), MORNING);
 		}
+		return null;
 	}
 
 	void restorePlayer(ServerPlayer player) {
@@ -64,11 +79,9 @@ final class EpisodeReset {
 		player.setExperienceLevels(0);
 		player.setExperiencePoints(0);
 
-		BlockPos start = area != null ? area.start()
-				: level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, level.getRespawnData().pos())
-						.above(TestWorld.DROP_HEIGHT);
-		player.teleportTo(level, start.getX() + 0.5, start.getY(), start.getZ() + 0.5, Set.of(),
-				area != null ? area.startYaw : 0, 0, true);
+		BlockPos spot = area != null ? area.start() : start != null ? start.spot : spawn();
+		float yaw = area != null ? area.startYaw : start != null ? start.yaw : 0;
+		player.teleportTo(level, spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, Set.of(), yaw, 0, true);
 		player.setDeltaMovement(Vec3.ZERO);
 		player.resetFallDistance();
 		player.clearFire();
@@ -80,6 +93,11 @@ final class EpisodeReset {
 		player.getFoodData().setSaturation(5);
 		revokeAdvancements(player);
 		player.setInvulnerableTime(SAFE_TICKS); // a mob at spawn could hit before the first decision
+	}
+
+	private BlockPos spawn() {
+		return level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, level.getRespawnData().pos())
+				.above(TestWorld.dropHeight(level.getServer()));
 	}
 
 	void finish(ServerPlayer player) {

@@ -46,6 +46,7 @@ class Episode:
         self._discount = discount
         self._engines: dict[str, RewardEngine] = {}
         self.assignment: Assignment | None = None
+        self._world: int | None = None  # the natural world we had made, if any
 
     def begin(self, assignment: Assignment) -> pb.ResetRequest:
         self.assignment = assignment
@@ -53,7 +54,13 @@ class Episode:
         if lesson.name not in self._engines:
             self._engines[lesson.name] = RewardEngine(lesson, self._types, self._discount)
         self._engine = self._engines[lesson.name]
-        return lesson.reset_request(assignment.seed)
+        request = lesson.reset_request(assignment.seed)
+        world = lesson.world_of(assignment.seed)
+        if world is not None and world != self._world:
+            request.kind = pb.ResetRequest.KIND_HARD
+            request.world_seed = world
+            self._world = world
+        return request
 
     def began(self, reply: pb.ResetReply) -> tuple[dict[str, np.ndarray], dict]:
         self._engine.reset(reply, self.assignment.hint_scale)

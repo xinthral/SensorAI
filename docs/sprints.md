@@ -23,7 +23,7 @@ Budgets are proposals until that sprint's Q&A confirms them.
 | S4 Senses and movement | 2.4, 3.1, 3.2, 3.4, 3.7 | Ray count and range? Mouse bins? What does a lesson area look like? | Sensing ≤ 5 ms per step; soft reset ≤ 1 s; still ≥ 100 decisions/s; no hidden blocks in the overlay |
 | S5 ML environment | 3.6, 4.1–4.4, 5.1 | Config format? How are tasks defined? | Every exploit test passes; no event or telemetry field in the observation; random baseline recorded for C0 and C1 |
 | S6 Trainer | 5.2–5.5 | Network size? Memory length? Which reference environment? | PPO solves both practice tests on 3 of 3 seeds; ≤ 2^22 parameters and ≤ 8 GB GPU memory; ≥ 100 decisions/s including learning; 30-minute trial in the real game |
-| S7 First win | 2.5, 6.1, **G2** | When to switch to natural terrain? | C0 and C1 gates within 5M decisions; hard reset ≤ 30 s |
+| S7 First win | 2.5, 6.1, **G2** | When to switch to natural terrain? | C1 gate in 3 of 3 runs within 5M decisions each, C0 still ≥ 90%; scores on natural terrain and times to a log recorded; 20 new worlds in a row |
 | S8 GUI control | 3.3, 3.5, 3.8 | Cursor speed? How are slots represented? | A scripted agent crafts a table using only the action space; recorded play replays correctly; still ≥ 100 decisions/s |
 | S9 Crafting | 6.2, **G3**, 6.3 if needed | Starting inventories? When do we switch to demos? | C2–C4 gates within 20M decisions |
 | S10 Iron | 6.4, **G4** | How to chain lessons? How to stage night survival? | C5–C7 gates within 50M decisions; earlier stages stay within 10 points of their gates |
@@ -311,3 +311,72 @@ The mining hint now differs from the S5 decision that moving away always takes a
 - Three seeds is a small sample. Seed 1 passed C1 with 88%, close to the 80% gate.
 - Two runs with the same seed don't match exactly, because the graphics card adds up numbers in varying order.
 - Outside Windows, `pyproject.toml` installs PyTorch without graphics card support.
+
+### S7 First win
+
+**Status:** done 2026-12-23. The budget is met and gate G2 is passed.
+
+**Decisions**
+
+| Question | Answer | Why |
+|---|---|---|
+| Natural terrain | After gate G2: test the winning agent there and record the score. Training there becomes its own lesson later | One hard thing at a time |
+| Patience | Stop and change something after 1 million decisions (about 1 hour) without progress on chopping | About five times what the fake world needed |
+| Number of runs | 3 of 3, each from nothing with its own random seed | Shows that training works reliably, not just once |
+| After a change | The count starts again: all three wins must use the same setup | Otherwise the result mixes setups |
+| Fresh worlds | A new world every 20 lives or so, with each life in between starting at a different spot | Variety without waiting for a world every time |
+| PC time | The owner gives the go-ahead before each training run | Each one keeps the PC busy for up to several hours |
+
+**Budget agreed**
+
+| # | Metric | Limit | How it is measured | Result |
+|---|---|---|---|---|
+| 1 | First win (gate G2) | C1 passed with ≥ 80% in 3 of 3 runs, each within 5 million decisions | Separate test: 100 episodes on held-out seeds, in real Minecraft | **Pass:** 100%, 100% and 100%, each after 502,240 decisions |
+| 2 | Still walks to trees | ≥ 90% on C0 for each of the three final agents | Separate test after the run | **Pass:** 100%, 100% and 100% |
+| 3 | Natural terrain | Scores recorded, no pass mark | All three final agents, both random agents and the lumberjack, 100 episodes each | **Recorded:** trained agents 20%, 35% and 27%; lumberjack 90%; random 0% |
+| 4 | Time to a wood log | Recorded, no pass mark | See below | **Recorded:** see the tables below |
+| 5 | New worlds | 20 in a row without a crash; ≤ 4 GB and no steady growth | One game | **Pass:** 2.51 GB at most, levels off |
+
+Line 4 records three things:
+
+- **Within an episode:** fastest and median game time from the start to a log, over the 100 test episodes.
+- **Learning:** decisions and hours until each run collects its very first log.
+- **Race:** the trained, scripted and random agents play the same 100 test seeds. For each seed, the fewest decisions wins.
+
+How long a new world takes, and training speed, were offered as budget lines and not chosen. Both are still reported: a new world takes 7.1 s to load (median; slowest 17.8 s), the next life in the same world 0.73 s, and training ran at about 190 to 375 decisions/s.
+
+**Training runs**
+
+| Run | Seed | First log | Passed C1 after | C1 test | C0 test |
+|---|---|---|---|---|---|
+| `g2-run1` | 1 | 276,920 decisions, 0.29 h | 502,240 decisions, 0.50 h | 100%; fastest 4.2 s, median 7.2 s | 100% |
+| `g2-run2` | 2 | 304,440 decisions, 0.33 h | 502,240 decisions, 0.51 h | 100%; fastest 4.2 s, median 6.0 s | 100% |
+| `g2-run3` | 3 | 311,320 decisions, 0.34 h | 502,240 decisions, 0.52 h | 100%; fastest 4.2 s, median 5.8 s | 100% |
+
+The separate test comes every 250,000 decisions and each lesson needs its own, so about 500,000 is the least any run can take.
+
+**Low video settings:** from run 2 on, games start with the lowest video settings. With four games this used about 5.4 GB of memory instead of 6.3 GB, and about 80 MB less on the graphics card. Speed and start-up time stayed the same. The agent's observations were identical in 10 test episodes of 15 random decisions each, so the learning setup hasn't changed and run 1 still counts.
+
+**Scores and race**
+
+Every agent played the same 100 starts in each place. Times are game time from the start to a log, counting only successful episodes. "Won" is on how many starts the agent was the fastest; ties count for each agent in them.
+
+| Agent | Flat: success | Fastest | Median | Won | Natural: success | Fastest | Median | Won | Deaths |
+|---|---|---|---|---|---|---|---|---|---|
+| `g2-run1` | 100% | 4.2 s | 7.2 s | 16 | 20% | 4.8 s | 11.5 s | 3 | 4 |
+| `g2-run2` | 100% | 4.2 s | 6.2 s | 29 | 35% | 3.8 s | 5.6 s | 14 | 12 |
+| `g2-run3` | 100% | 4.2 s | 5.6 s | 57 | 27% | 3.6 s | 6.8 s | 12 | 11 |
+| Lumberjack | 99% | 4.4 s | 8.6 s | 7 | 90% | 3.8 s | 8.6 s | 68 | 2 |
+| Random | 0% | – | – | 0 | 0% | – | – | 0 | 3 |
+| Sticky random | 0% | – | – | 0 | 0% | – | – | 0 | 4 |
+
+- **On the flat area**, the trained agents are faster than the scripted one.
+- **In the wild**, they do far worse than the script, on terrain they never trained on. At least one of them succeeded on 47 of the 100 starts, but all three on only 7. Deaths happen only here.
+
+Measured with `sprint7-budget.ps1`; the scores are in `ml/wild_scores.json`.
+
+**Limits to remember**
+
+- "Reliably chops a tree" holds for the flat practice area with oaks. Natural terrain needs its own lesson.
+- The 100 natural starts come from only 5 worlds, because 20 lives share each one. Per world, a trained agent succeeded on 0 to 12 of the 20 starts, so another set of worlds could give quite different scores.
+- Why the agents fail or die in the wild hasn't been looked into.
