@@ -95,16 +95,20 @@ class ResetReply(_message.Message):
     def __init__(self, observation: _Optional[_Union[Observation, _Mapping]] = ..., telemetry: _Optional[_Union[Telemetry, _Mapping]] = ...) -> None: ...
 
 class StepReply(_message.Message):
-    __slots__ = ("observation", "events", "telemetry", "dead")
+    __slots__ = ("observation", "events", "telemetry", "dead", "queue_nanos", "game_nanos")
     OBSERVATION_FIELD_NUMBER: _ClassVar[int]
     EVENTS_FIELD_NUMBER: _ClassVar[int]
     TELEMETRY_FIELD_NUMBER: _ClassVar[int]
     DEAD_FIELD_NUMBER: _ClassVar[int]
+    QUEUE_NANOS_FIELD_NUMBER: _ClassVar[int]
+    GAME_NANOS_FIELD_NUMBER: _ClassVar[int]
     observation: Observation
     events: _containers.RepeatedCompositeFieldContainer[Event]
     telemetry: Telemetry
     dead: bool
-    def __init__(self, observation: _Optional[_Union[Observation, _Mapping]] = ..., events: _Optional[_Iterable[_Union[Event, _Mapping]]] = ..., telemetry: _Optional[_Union[Telemetry, _Mapping]] = ..., dead: _Optional[bool] = ...) -> None: ...
+    queue_nanos: int
+    game_nanos: int
+    def __init__(self, observation: _Optional[_Union[Observation, _Mapping]] = ..., events: _Optional[_Iterable[_Union[Event, _Mapping]]] = ..., telemetry: _Optional[_Union[Telemetry, _Mapping]] = ..., dead: _Optional[bool] = ..., queue_nanos: _Optional[int] = ..., game_nanos: _Optional[int] = ...) -> None: ...
 
 class Observation(_message.Message):
     __slots__ = ("vision", "crosshair", "body", "inventory", "gui", "context")
@@ -363,7 +367,7 @@ class Death(_message.Message):
     def __init__(self, cause: _Optional[str] = ...) -> None: ...
 
 class Telemetry(_message.Message):
-    __slots__ = ("target_distance", "target_angle", "world_time", "x", "y", "z", "seed")
+    __slots__ = ("target_distance", "target_angle", "world_time", "x", "y", "z", "seed", "client_tick", "server_tick")
     TARGET_DISTANCE_FIELD_NUMBER: _ClassVar[int]
     TARGET_ANGLE_FIELD_NUMBER: _ClassVar[int]
     WORLD_TIME_FIELD_NUMBER: _ClassVar[int]
@@ -371,6 +375,8 @@ class Telemetry(_message.Message):
     Y_FIELD_NUMBER: _ClassVar[int]
     Z_FIELD_NUMBER: _ClassVar[int]
     SEED_FIELD_NUMBER: _ClassVar[int]
+    CLIENT_TICK_FIELD_NUMBER: _ClassVar[int]
+    SERVER_TICK_FIELD_NUMBER: _ClassVar[int]
     target_distance: float
     target_angle: float
     world_time: int
@@ -378,4 +384,6 @@ class Telemetry(_message.Message):
     y: float
     z: float
     seed: int
-    def __init__(self, target_distance: _Optional[float] = ..., target_angle: _Optional[float] = ..., world_time: _Optional[int] = ..., x: _Optional[float] = ..., y: _Optional[float] = ..., z: _Optional[float] = ..., seed: _Optional[int] = ...) -> None: ...
+    client_tick: int
+    server_tick: int
+    def __init__(self, target_distance: _Optional[float] = ..., target_angle: _Optional[float] = ..., world_time: _Optional[int] = ..., x: _Optional[float] = ..., y: _Optional[float] = ..., z: _Optional[float] = ..., seed: _Optional[int] = ..., client_tick: _Optional[int] = ..., server_tick: _Optional[int] = ...) -> None: ...

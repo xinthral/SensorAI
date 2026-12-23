@@ -39,7 +39,16 @@ Build instructions are in [mod/](../mod/README.md) and [ml/](../ml/README.md).
 
 If the agent dies partway through, the step stops at that tick.
 
-Client and server run on separate threads. Keeping them in lockstep is the hardest part of the mod (WBS 2.1).
+Client and server run on separate threads, so each tick takes strict turns:
+
+1. The client ticks while the server is parked.
+2. The mod waits until every packet between them has been received.
+3. The server ticks while the client waits.
+4. The mod waits for packets again, then the client applies what the server sent.
+
+The window draws one frame per step. While waiting for an action, it keeps drawing but nothing ticks. Lockstep starts when an agent first connects and stays on until the world closes.
+
+The code is in `TurnGate` (the turns) and `Lockstep` (steps, resets and timeouts).
 
 ## Reset
 
@@ -53,8 +62,15 @@ A reset replies with the first observation only when nearby chunks are loaded an
 ## Connection
 
 - Localhost only, one port and one game folder per instance.
-- Every message is length-prefixed Protobuf. The handshake compares schema versions and refuses a mismatch.
-- If Python disconnects or times out, the mod releases all inputs, pauses and waits for a reconnect. The interrupted episode is discarded.
+- Every message is Protobuf, preceded by its length as a 4-byte little-endian integer. The handshake compares schema versions and refuses a mismatch.
+- One agent at a time; a second one is refused.
+- If Python disconnects, or sends nothing for 30 seconds during an episode, the mod releases all inputs and keeps the world frozen until an agent reconnects and resets. The interrupted episode is discarded.
+
+| Setting (Java system property) | Default |
+|---|---|
+| `sensorai.port` | 5555 |
+| `sensorai.ticksPerStep` | 4 |
+| `sensorai.timeoutSeconds` | 30 |
 
 ## Logged data
 

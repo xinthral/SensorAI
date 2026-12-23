@@ -1,0 +1,302 @@
+package io.github.xinthral.sensorai.client;
+
+import io.github.xinthral.sensorai.Bridge;
+import io.github.xinthral.sensorai.SensorAI;
+import io.github.xinthral.sensorai.client.mixin.BlockableEventLoopInvoker;
+import io.github.xinthral.sensorai.client.mixin.MinecraftAccessor;
+import io.github.xinthral.sensorai.proto.Action;
+import io.github.xinthral.sensorai.proto.ModMessage;
+import io.github.xinthral.sensorai.proto.Observation;
+import io.github.xinthral.sensorai.proto.ResetReply;
+import io.github.xinthral.sensorai.proto.StepReply;
+import io.github.xinthral.sensorai.proto.Telemetry;
+import java.util.concurrent.locks.LockSupport;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.LevelLoadingScreen;
+import net.minecraft.network.Connection;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
+
+/**
+ * Advances the game only when the agent asks. Everything here runs on the client thread.
+ *
+ * <p>Off until an agent first connects; after that it stays on until the world closes, so a
+ * trainer that crashes leaves the world frozen rather than running.
+ */
+public final class Lockstep {
+	private static final int TICKS_PER_STEP = Math.clamp(Integer.getInteger("sensorai.ticksPerStep", 4), 1, 10);
+	private static final long TIMEOUT_NANOS = Integer.getInteger("sensorai.timeoutSeconds", 30) * 1_000_000_000L;
+	/** How long to wait for a request before drawing another frame, so the window stays responsive. */
+	private static final long POLL_MILLIS = 50;
+	/**
+	 * A reset respawns the player if needed, moves them to spawn, waits until the terrain there has
+	 * arrived, then places them again so every episode starts the same way however long that took.
+	 */
+	private static final int RESET_MOVE_AT_TICK = 3;
+	private static final int RESET_SETTLE_TICKS = 6;
+	private static final long TERRAIN_TIMEOUT_NANOS = 60_000_000_000L;
+	private static final long TERRAIN_POLL_NANOS = 5_000_000L;
+	private static final int TERRAIN_RADIUS_CHUNKS = 2;
+	private static final int MAX_TICKS_PER_FRAME = 10;
+
+	private static volatile TurnGate gate;
+
+	private final Bridge bridge;
+	private Bridge.Client episodeClient;
+	private long lastReplyNanos;
+	private long clientTickBase;
+	private long serverTickBase;
+	private boolean savedVsync;
+
+	// The request being carried out.
+	private Bridge.Request request;
+	private long startedNanos;
+	private int ticksDone;
+	private int ticksWanted;
+	private boolean restored;
+
+	Lockstep(Bridge bridge) {
+		this.bridge = bridge;
+	}
+
+	public static boolean isActive() {
+		return gate != null;
+	}
+
+	/** The gate for this server, or null when it should run normally. */
+	static TurnGate gateFor(Object server) {
+		TurnGate g = gate;
+		return g != null && g.server == server ? g : null;
+	}
+
+	/** Server thread: waits for the client's go-ahead. False when lockstep is off. */
+	public static boolean waitForTurn(Object server) {
+		TurnGate g = gateFor(server);
+		if (g == null) {
+			return false;
+		}
+		g.waitForTurn();
+		return true;
+	}
+
+	/** Whether this server's ticks are now driven by the agent instead of the clock. */
+	public static boolean controls(Object server) {
+		TurnGate g = gateFor(server);
+		return g != null && g.isEntered();
+	}
+
+	/** Decides how many ticks this frame runs. */
+	public int ticksForFrame(Minecraft mc, int normalTicks) {
+		if (updateGate(mc)) {
+			return 0;
+		}
+		if (gate == null) {
+			return normalTicks;
+		}
+		if (request != null) {
+			return MAX_TICKS_PER_FRAME; // a reset still waiting for terrain
+		}
+		if (episodeClient != null && episodeClient != bridge.client()) {
+			endEpisode();
+		}
+		Bridge.Request next;
+		try {
+			next = bridge.poll(POLL_MILLIS);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			return 0;
+		}
+		if (next == null) {
+			if (episodeClient != null && System.nanoTime() - lastReplyNanos > TIMEOUT_NANOS) {
+				SensorAI.LOGGER.warn("No action for {} seconds; dropping the agent", TIMEOUT_NANOS / 1_000_000_000L);
+				episodeClient.close();
+				endEpisode();
+			}
+			return 0;
+		}
+		return begin(mc, next);
+	}
+
+	private int begin(Minecraft mc, Bridge.Request next) {
+		switch (next.message().getBodyCase()) {
+			case RESET -> {
+				mc.gui.setScreen(null);
+				AgentInput.release(mc);
+				ticksWanted = Integer.MAX_VALUE; // set once the player is restored
+				restored = false;
+			}
+			case STEP -> {
+				if (episodeClient == null) {
+					next.client().sendError("Reset before stepping");
+					return 0;
+				}
+				AgentInput.turn(mc, next.message().getStep());
+				ticksWanted = TICKS_PER_STEP;
+			}
+			default -> {
+				next.client().sendError("Unexpected message " + next.message().getBodyCase());
+				return 0;
+			}
+		}
+		request = next;
+		ticksDone = 0;
+		startedNanos = System.nanoTime();
+		return Math.min(ticksWanted, MAX_TICKS_PER_FRAME);
+	}
+
+	/** Runs one client tick and, in lockstep, the server tick that follows it. */
+	public void tick(Minecraft mc, Runnable clientTick) {
+		if (gate == null) {
+			clientTick.run();
+			return;
+		}
+		if (request == null) {
+			return; // the step already ended early
+		}
+		boolean resetting = request.message().hasReset();
+		if (resetting) {
+			if (!prepareReset(mc)) {
+				return;
+			}
+		} else {
+			AgentInput.hold(mc, request.message().getStep());
+		}
+
+		Connection client = mc.getConnection().getConnection();
+		Connection server = gate.server.getConnection().getConnections().getFirst();
+		clientTick.run();
+		TurnGate.settle(client, server);
+		if (!gate.runServerTick()) {
+			request = null;
+			return;
+		}
+		TurnGate.settle(client, server);
+		mc.packetProcessor().processQueuedPackets();
+		((BlockableEventLoopInvoker) mc).sensorai$runAllTasks();
+
+		ticksDone++;
+		if (ticksDone >= ticksWanted || !resetting && mc.player.isDeadOrDying()) {
+			finish(mc, resetting);
+		}
+	}
+
+	/** False if the reset had to be abandoned. */
+	private boolean prepareReset(Minecraft mc) {
+		if (ticksDone == 0 && mc.player.isDeadOrDying()) {
+			mc.player.respawn();
+			mc.gui.setScreen(null);
+		} else if (ticksDone == RESET_MOVE_AT_TICK) {
+			restorePlayer();
+		} else if (ticksDone > RESET_MOVE_AT_TICK && !restored) {
+			if (terrainArrived(mc)) {
+				restorePlayer();
+				restored = true;
+				ticksWanted = ticksDone + RESET_SETTLE_TICKS;
+			} else if (System.nanoTime() - startedNanos > TERRAIN_TIMEOUT_NANOS) {
+				request.client().sendError("The terrain at spawn did not load in time");
+				request = null;
+				return false;
+			} else {
+				LockSupport.parkNanos(TERRAIN_POLL_NANOS); // loading takes time, not ticks
+			}
+		}
+		return true;
+	}
+
+	private void restorePlayer() {
+		gate.server.submit(() -> EpisodeReset.restore(serverPlayer())).join();
+	}
+
+	private static boolean terrainArrived(Minecraft mc) {
+		ChunkPos center = mc.player.chunkPosition();
+		for (int dx = -TERRAIN_RADIUS_CHUNKS; dx <= TERRAIN_RADIUS_CHUNKS; dx++) {
+			for (int dz = -TERRAIN_RADIUS_CHUNKS; dz <= TERRAIN_RADIUS_CHUNKS; dz++) {
+				if (!mc.level.getChunkSource().hasChunk(center.x() + dx, center.z() + dz)) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	private void finish(Minecraft mc, boolean resetting) {
+		long finished = System.nanoTime();
+		Observation observation = Sensors.observe(mc);
+		Telemetry telemetry = telemetry(mc);
+		ModMessage.Builder reply = ModMessage.newBuilder();
+		if (resetting) {
+			episodeClient = request.client();
+			reply.setReset(ResetReply.newBuilder().setObservation(observation).setTelemetry(telemetry));
+		} else {
+			boolean dead = mc.player.isDeadOrDying();
+			reply.setStep(StepReply.newBuilder()
+					.setObservation(observation)
+					.setTelemetry(telemetry)
+					.setDead(dead)
+					.setQueueNanos(startedNanos - request.receivedNanos())
+					.setGameNanos(finished - startedNanos));
+			if (dead) {
+				endEpisode();
+			}
+		}
+		Bridge.Client client = request.client();
+		request = null;
+		client.send(reply.build());
+		lastReplyNanos = System.nanoTime();
+	}
+
+	private Telemetry telemetry(Minecraft mc) {
+		ServerPlayer player = serverPlayer();
+		return Telemetry.newBuilder()
+				.setWorldTime(player.level().getGameTime())
+				.setX(player.getX())
+				.setY(player.getY())
+				.setZ(player.getZ())
+				.setSeed(player.level().getSeed())
+				.setClientTick(((MinecraftAccessor) mc).sensorai$clientTickCount() - clientTickBase)
+				.setServerTick(gate.server.getTickCount() - serverTickBase)
+				.build();
+	}
+
+	/** Safe from the client thread only because the server is parked. */
+	private ServerPlayer serverPlayer() {
+		return gate.server.getPlayerList().getPlayers().getFirst();
+	}
+
+	private void endEpisode() {
+		episodeClient = null;
+		AgentInput.release(Minecraft.getInstance());
+	}
+
+	/** True if lockstep was just switched on; ticking then starts with the next frame. */
+	private boolean updateGate(Minecraft mc) {
+		if (gate != null) {
+			if (mc.level == null || mc.getSingleplayerServer() != gate.server || !gate.server.isRunning()) {
+				gate.release();
+				gate = null;
+				request = null;
+				endEpisode();
+				mc.options.enableVsync().set(savedVsync);
+				SensorAI.LOGGER.info("Lockstep off");
+			}
+			return false;
+		}
+		boolean worldReady = mc.hasSingleplayerServer() && mc.level != null && mc.player != null
+				&& mc.gui.overlay() == null && !(mc.gui.screen() instanceof LevelLoadingScreen) && !mc.getSingleplayerServer().getPlayerList().getPlayers().isEmpty();
+		if (bridge.client() == null || !worldReady) {
+			return false;
+		}
+		// If the game was paused, this frame's end clears the pause. The server skips ticks until then.
+		mc.gui.setScreen(null);
+		savedVsync = mc.options.enableVsync().get();
+		mc.options.enableVsync().set(false);
+		TurnGate opened = new TurnGate(mc.getSingleplayerServer());
+		gate = opened;
+		if (opened.waitUntilParked()) {
+			clientTickBase = ((MinecraftAccessor) mc).sensorai$clientTickCount();
+			serverTickBase = opened.server.getTickCount();
+			SensorAI.LOGGER.info("Lockstep on, {} ticks per step", TICKS_PER_STEP);
+		}
+		return true;
+	}
+}

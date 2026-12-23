@@ -69,3 +69,45 @@ Packed arrays are little-endian and row by row from the top left. Vision uses `u
 | 2 | Java → Python → Java round trip | Sample message unchanged | Automated test comparing every field | **Pass:** every field equal, locally and in CI (`roundTripTest`) |
 | 3 | Game launches with the empty mod | Mod listed as loaded, no crash | Client launch log | **Pass:** reached the title screen with `sensorai 0.1.0` loaded, exited cleanly (`launch-test.ps1`) |
 | 4 | Fresh clone builds | One documented command per project | Clone to an empty folder, run each command | **Pass:** both commands succeeded (`fresh-clone.ps1`); Gradle and uv download caches were already warm |
+
+### S2 Lockstep and bridge
+
+**Status:** design Q&A done 2026-12-22; closed 2026-12-22. All five budget lines passed, with no misses to carry over.
+
+**Decisions**
+
+| Question | Answer | Why |
+|---|---|---|
+| Branch flow | Sprint branch → `development`; → `testing` when the budget passes; → `production` at gates G1–G4 | Claude opens pull requests, the owner merges them |
+| Tick order | Strict turns: client, then server, then the client applies the results | Most repeatable and easiest to debug |
+| Python stops responding | After 30 seconds, release inputs, drop the connection, stay frozen until Python reconnects and resets | Nothing happens to the agent while the trainer is down |
+| Tick speed | No 20-per-second wait in lockstep | Lockstep replaces it, and 10,000 steps would otherwise take 33 minutes |
+| Connection | The mod listens on localhost port 5555, configurable; lockstep is off until Python first connects | The game stays playable with the mod installed |
+
+**Budget agreed**
+
+| # | Metric | Limit | How it is measured | Result |
+|---|---|---|---|---|
+| 1 | Tick drift | Client and server tick counts match exactly over 10,000 steps | The game's own tick counters, checked every step | **Pass:** 0 bad steps; 42,020 ticks each |
+| 2 | Bridge overhead | ≤ 2 ms per step, median | Python's round-trip time minus the time the mod spent running the game, with a full-size vision payload | **Pass:** 0.35 ms median, 0.47 ms at the 99th percentile |
+| 3 | Recovery | A new episode completes after Python is killed | Kill the process mid-episode, reconnect, reset, step | **Pass:** new episode ran 100 steps; the world stayed frozen in between |
+| 4 | Repeatability | Same seed and actions give the same position and health | Two separate game launches on a flat world | **Pass:** 500 steps identical, including fall damage, even though one game was paused before its agent connected |
+| 5 | Speed | ≥ 25 decisions/s on one instance with normal rendering | Wall-clock time over the 10,000 steps | **Pass:** 178.8 decisions/s |
+
+Measured with `sprint2-budget.ps1` on an RTX 3080 PC. A step takes about 3.4 ms to run its four ticks and 1.2 ms waiting for a frame to draw. The 30-second silence rule was also tested, shortened to 5 seconds.
+
+**Problems found and fixed**
+
+| Problem | Fix |
+|---|---|
+| Switching lockstep on could hang the server in its normal wait | The clock override starts only once the server reaches the gate |
+| A game paused before the agent connected lost one server tick | Ticking starts the frame after lockstep switches on, once the pause has cleared |
+| An episode could start before the terrain arrived, leaving the player hanging in the air | Reset waits for the terrain, then places the player again |
+
+**Limits to remember**
+
+- The speed is without real sensing, which arrives in S4, and in an empty flat world. It does not replace gate G1.
+- Repeatability is proven only on a flat world without mobs.
+- Movement and camera inputs work. Attack, use, items and menus are still to come (3.4, 3.5).
+- An agent dying mid-episode is handled but not yet tested in a real game. Add this to the S4 budget.
+- The trainer must not go silent for over 30 seconds mid-episode, for example during a long PPO update. Raise `sensorai.timeoutSeconds` if needed.
