@@ -1,0 +1,29 @@
+# C1: chop a tree and collect the log. The first win.
+stage = 1
+title = "Chop a tree and collect the log"
+max_decisions = 300
+gate = 0.8                       # success rate needed in the separate test
+gate_times_random = 5            # and this many times the better random agent
+target_blocks = ["minecraft:oak_log"]
+disabled = ["use", "drop", "hotbar", "inventory"]
+
+[area]
+size = 24
+trees = 6
+
+[success]
+picked_up = ["minecraft:oak_log"]
+
+[rewards]
+success = 1.0
+death = -5.0
+health_lost = -0.05              # per point; healing earns nothing
+time = -0.001                    # per decision
+
+[rewards.first]                  # paid once per life
+"broken minecraft:oak_log" = 0.5
+
+[rewards.hints]                  # what a perfect score is worth; see rewards.py
+approach = 0.2
+aim = 0.1
+mining = 0.5

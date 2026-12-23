@@ -221,3 +221,18 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Java, Gradle and Minecraft (mod/)
+.gradle/
+mod/run/
+mod/logs/
+mod/out/
+mod/bin/
+hs_err_*.log
+replay_*.log
+*.hprof
+*.jfr
+.idea/
+
+# Training runs (ml/)
+ml/runs/

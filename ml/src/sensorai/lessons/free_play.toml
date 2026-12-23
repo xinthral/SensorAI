@@ -1,0 +1,14 @@
+# Not a stage: play on in whatever world is open. Used for speed tests, later for C8.
+title = "Free play"
+max_decisions = 6000             # one Minecraft day
+max_idle_decisions = 1500        # ends early after this long without any reward for progress
+disabled = ["inventory"]
+
+[rewards]
+death = -5.0
+health_lost = -0.05
+time = -0.0004
+advancement = 10.0               # times 1 + its depth in the tree / 10
+
+[rewards.first]
+"picked_up minecraft:oak_log" = 1.0

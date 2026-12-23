@@ -1,0 +1,24 @@
+# C0: look at a tree trunk and walk up to it.
+stage = 0
+title = "Look at and walk to a tree"
+max_decisions = 300
+gate = 0.9                       # success rate needed in the separate test
+target_blocks = ["minecraft:oak_log"]
+disabled = ["attack", "use", "drop", "hotbar", "inventory"]
+
+[area]
+size = 24
+trees = 6
+
+[success]
+crosshair_on_target = true       # within reach
+
+[rewards]
+success = 1.0
+death = -5.0
+health_lost = -0.05              # per point; healing earns nothing
+time = -0.001                    # per decision
+
+[rewards.hints]                  # what a perfect score is worth; see rewards.py
+approach = 0.2
+aim = 0.1

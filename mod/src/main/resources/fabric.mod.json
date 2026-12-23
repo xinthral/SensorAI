@@ -1,0 +1,29 @@
+{
+	"schemaVersion": 1,
+	"id": "sensorai",
+	"version": "${version}",
+	"name": "SensorAI",
+	"description": "Exposes what a player can perceive to a machine learning agent, and applies its inputs.",
+	"authors": [
+		"XinthralLLC"
+	],
+	"license": "LicenseRef-SensorAI-Proprietary",
+	"contact": {
+		"sources": "https://github.com/xinthral/SensorAI"
+	},
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"io.github.xinthral.sensorai.client.SensorAIClient"
+		]
+	},
+	"mixins": [
+		"sensorai.client.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "26.4.1",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

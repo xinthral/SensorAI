@@ -1,0 +1,275 @@
+// The contract between the Minecraft mod and the Python project.
+// See docs/observation-action-spec.md for the meaning of each group.
+//
+// Packed arrays (bytes fields) are little-endian. Vision arrays run row by row
+// from the top left. Type numbers index the tables sent in HelloReply, where
+// entry 0 always means "nothing".
+//
+// On the wire, each message follows its length as a 4-byte little-endian integer.
+//
+// Bump SCHEMA_VERSION_CURRENT on every change to this file.
+syntax = "proto3";
+
+package sensorai.v0;
+
+option java_package = "io.github.xinthral.sensorai.proto";
+option java_multiple_files = true;
+
+enum SchemaVersion {
+  SCHEMA_VERSION_UNKNOWN = 0;
+  SCHEMA_VERSION_CURRENT = 4;
+}
+
+// ---- Envelopes ----
+
+message AgentMessage {  // Python to mod
+  oneof body {
+    Hello hello = 1;
+    ResetRequest reset = 2;
+    Action step = 3;
+  }
+}
+
+message ModMessage {  // mod to Python
+  oneof body {
+    HelloReply hello = 1;
+    ResetReply reset = 2;
+    StepReply step = 3;
+    Error error = 4;
+  }
+}
+
+message Error {
+  string message = 1;
+}
+
+// ---- Connection and reset ----
+
+message Hello {
+  uint32 schema_version = 1;
+}
+
+message HelloReply {
+  uint32 schema_version = 1;
+  string mod_version = 2;
+  string minecraft_version = 3;
+  // Blocks by ID, entities as "entity:" plus their ID. Entry 1 is "sensorai:dark".
+  repeated string vision_types = 4;
+  repeated string item_types = 5;
+  repeated string effect_types = 6;
+  repeated string screen_types = 7;
+  reserved 8;
+  // Where rays cross a screen one unit in front of the eye: columns to the right,
+  // rows upwards. The angle is atan(value).
+  repeated float vision_columns = 9;
+  repeated float vision_rows = 10;
+}
+
+// Flat, fenced grass with trees at random spots. Needs a flat world.
+message LessonArea {
+  uint32 size = 1;   // blocks per side, inside the fence
+  uint32 trees = 2;
+}
+
+message ResetRequest {
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    KIND_SOFT = 1;
+    KIND_HARD = 2;
+  }
+  Kind kind = 1;
+  int64 seed = 2;  // soft: tree positions and start direction
+  uint32 task_id = 3;
+  LessonArea area = 4;  // soft: rebuilt from scratch; unset leaves the world as it is
+}
+
+message ResetReply {
+  Observation observation = 1;
+  Telemetry telemetry = 2;
+  repeated string advancements = 3;  // a type table; needs a world, so it can't be in HelloReply
+}
+
+// Only `observation` may reach the policy.
+message StepReply {
+  Observation observation = 1;
+  repeated Event events = 2;
+  Telemetry telemetry = 3;
+  bool dead = 4;
+  uint64 queue_nanos = 5;  // waiting for the previous frame to finish drawing
+  uint64 game_nanos = 6;   // running this step's ticks
+  uint64 sense_nanos = 7;  // gathering the observation
+}
+
+// ---- Observation: what a player could perceive ----
+
+message Observation {
+  Vision vision = 1;
+  Crosshair crosshair = 2;
+  Body body = 3;
+  Inventory inventory = 4;
+  Gui gui = 5;
+  Context context = 6;
+}
+
+message Vision {
+  uint32 width = 1;
+  uint32 height = 2;
+  bytes type_id = 3;   // uint16 per ray: the first surface
+  bytes distance = 4;  // float32 per ray, in blocks; 0 for nothing and for darkness
+  bytes light = 5;     // uint8 per ray, 0-15
+  // The first solid thing behind a see-through surface; 0 if there is none.
+  bytes back_type_id = 6;   // uint16 per ray
+  bytes back_distance = 7;  // float32 per ray
+}
+
+message Crosshair {
+  uint32 type_id = 1;  // vision_types
+  bool in_reach = 2;
+  float break_progress = 3;  // 0-1
+}
+
+message Body {
+  float health = 1;
+  uint32 hunger = 2;
+  uint32 air = 3;
+  uint32 armor = 4;
+  float velocity_forward = 5;  // relative to view, blocks per tick
+  float velocity_right = 6;
+  float velocity_up = 7;
+  float pitch = 8;  // degrees
+  bool on_ground = 9;
+  bool in_water = 10;
+  repeated StatusEffect effects = 11;
+}
+
+message StatusEffect {
+  uint32 type_id = 1;  // effect_types
+  uint32 amplifier = 2;
+  uint32 ticks_left = 3;
+}
+
+message Slots {
+  bytes item_id = 1;     // uint16 per slot, item_types
+  bytes count = 2;       // uint8 per slot
+  bytes durability = 3;  // float32 per slot, 0-1; 1 if it cannot wear out
+}
+
+message Inventory {
+  Slots slots = 1;
+  uint32 selected_hotbar = 2;  // 0-8
+}
+
+message Gui {
+  uint32 screen_type = 1;  // screen_types; 0 when no screen is open
+  float cursor_x = 2;      // 0-1 from the left
+  float cursor_y = 3;      // 0-1 from the top
+  optional uint32 hovered_slot = 4;
+  Slots slots = 5;
+  bytes slot_x = 6;  // float32 per slot, slot centre, same scale as the cursor
+  bytes slot_y = 7;
+  Slots carried = 8;  // exactly one slot
+}
+
+message Context {
+  uint32 task_id = 1;
+  repeated uint32 unlocked_advancements = 2;  // advancements
+  optional uint32 time_of_day = 3;            // ticks; set only when sky is visible
+}
+
+// ---- Action: one choice per group ----
+
+message Action {
+  enum Move {
+    MOVE_NONE = 0;
+    MOVE_FORWARD = 1;
+    MOVE_BACK = 2;
+  }
+  enum Strafe {
+    STRAFE_NONE = 0;
+    STRAFE_LEFT = 1;
+    STRAFE_RIGHT = 2;
+  }
+  Move move = 1;
+  Strafe strafe = 2;
+  bool jump = 3;
+  bool sneak = 4;
+  bool sprint = 5;
+  bool attack = 6;
+  bool use = 7;
+  bool drop = 8;
+  uint32 hotbar = 9;  // 0 for no change, otherwise 1-9
+  bool inventory = 10;
+  float mouse_x = 11;  // degrees in the world, screen fraction in a GUI
+  float mouse_y = 12;
+}
+
+// ---- Rewards and metrics only: never shown to the policy ----
+
+message Event {
+  uint64 tick = 1;
+  oneof kind {
+    BlockEvent block_broken = 2;
+    BlockEvent block_placed = 3;
+    ItemEvent item_picked_up = 4;
+    ItemEvent item_crafted = 5;
+    ItemEvent item_smelted = 6;
+    ItemMoved item_moved = 7;
+    DamageTaken damage_taken = 8;
+    ItemEvent food_eaten = 9;
+    EntityKilled entity_killed = 10;
+    AdvancementUnlocked advancement_unlocked = 11;
+    ScreenEvent screen_opened = 12;
+    ScreenEvent screen_closed = 13;
+    Death death = 14;
+  }
+}
+
+message BlockEvent {
+  string block = 1;
+}
+
+message ItemEvent {
+  string item = 1;
+  uint32 count = 2;
+}
+
+message ItemMoved {
+  string item = 1;
+  uint32 from_slot = 2;
+  uint32 to_slot = 3;
+}
+
+message DamageTaken {
+  float amount = 1;
+  string source = 2;
+}
+
+message EntityKilled {
+  string entity = 1;
+}
+
+message AdvancementUnlocked {
+  string advancement = 1;
+  uint32 depth = 2;  // steps from the root of its tab
+}
+
+message ScreenEvent {
+  string screen = 1;
+}
+
+message Death {
+  string cause = 1;
+}
+
+message Telemetry {
+  // The nearest log in the lesson area; unset without an area, or once none are left.
+  optional float target_distance = 1;  // blocks, from the eyes to the log's nearest point
+  optional float target_angle = 2;     // degrees between the view and the log's centre
+  uint64 world_time = 3;
+  double x = 4;
+  double y = 5;
+  double z = 6;
+  int64 seed = 7;
+  uint64 client_tick = 8;  // the game's own counters, since lockstep began
+  uint64 server_tick = 9;
+}
