@@ -22,7 +22,7 @@ Budgets are proposals until that sprint's Q&A confirms them.
 | S3 Speed | 2.2, 2.6, **G1** | How to cut rendering? How many instances? | ≥ 100 decisions/s in total; ≤ 4 GB RAM per instance; 1-hour run without a hang or memory growth |
 | S4 Senses and movement | 2.4, 3.1, 3.2, 3.4, 3.7 | Ray count and range? Mouse bins? What does a lesson area look like? | Sensing ≤ 5 ms per step; soft reset ≤ 1 s; still ≥ 100 decisions/s; no hidden blocks in the overlay |
 | S5 ML environment | 3.6, 4.1–4.4, 5.1 | Config format? How are tasks defined? | Every exploit test passes; no event or telemetry field in the observation; random baseline recorded for C0 and C1 |
-| S6 Trainer | 5.2–5.5 | Network size? Memory length? Which reference environment? | PPO solves the reference environment on 3 of 3 seeds; ≤ 8 GB GPU memory; a resumed run continues correctly |
+| S6 Trainer | 5.2–5.5 | Network size? Memory length? Which reference environment? | PPO solves both practice tests on 3 of 3 seeds; ≤ 2^22 parameters and ≤ 8 GB GPU memory; ≥ 100 decisions/s including learning; 30-minute trial in the real game |
 | S7 First win | 2.5, 6.1, **G2** | When to switch to natural terrain? | C0 and C1 gates within 5M decisions; hard reset ≤ 30 s |
 | S8 GUI control | 3.3, 3.5, 3.8 | Cursor speed? How are slots represented? | A scripted agent crafts a table using only the action space; recorded play replays correctly; still ≥ 100 decisions/s |
 | S9 Crafting | 6.2, **G3**, 6.3 if needed | Starting inventories? When do we switch to demos? | C2–C4 gates within 20M decisions |
@@ -263,3 +263,51 @@ Measured with `sprint5-budget.ps1` and `check-ml.ps1`. The Sprint 2 and Sprint 4
 - The scripted agent only just reaches C0's 90% gate. If training stalls just below it, check whether some of those lessons are harder than intended.
 - Crafting and smelting events haven't been seen in a real game yet, since screens can't be used until S8.
 - Rewards, hints and time limits are first guesses. Nothing has been trained with them.
+
+### S6 Trainer
+
+**Status:** closed 2026-12-23. All four budget lines passed.
+
+**Decisions**
+
+| Question | Answer | Why |
+|---|---|---|
+| Network size | About 4 million parameters, at most 2^22 (4,194,304) | Room for the crafting lessons, still light for the RTX 3080 |
+| Memory | An LSTM trained on stretches of 215 decisions (43 seconds) | Covers a tree chop, about 40 decisions, several times over |
+| Practice tests | First CartPole with its speeds hidden, then the fake tree world from S5 | The first proves the learning code and its memory; the second the full network and lesson rules |
+| Watching the agent | One command plays a saved agent live in the game on a chosen seed, with the vision dots if wanted | No drawing cost during training and no video files |
+| Test play | Random choices as in training, from a fixed random seed | Avoids endless loops, and scores what was trained |
+| Checkpoints | Every 10 minutes, keeping the last 5, the best, and one per separate test | At most 10 minutes lost in a crash |
+
+**Budget agreed**
+
+| # | Metric | Limit | How it is measured | Result |
+|---|---|---|---|---|
+| 1 | Learns | CartPole with hidden speeds solved, and the C0 and C1 gates passed in the fake tree world | 3 of 3 random seeds each | **Pass:** CartPole on 3 of 3, within 221,184 decisions. Fake trees on 3 of 3, within 275,200: C0 100% each, C1 100%, 88% and 100% |
+| 2 | Fits | ≤ 4,194,304 parameters; ≤ 8 GB GPU memory | Counted, and peak memory while training | **Pass:** 4,079,045 parameters; 0.60 GB with four real games, 2.03 GB with 16 fake ones |
+| 3 | Speed | ≥ 100 decisions/s in total, including learning | Four real games training together | **Pass:** 269 decisions/s over 31 minutes |
+| 4 | Real-game trial | 30 minutes of C0 without a crash or invalid numbers; logs and checkpoints saved | Four real games. Passing the lesson is S7's job | **Pass:** 502,240 decisions, 15,832 episodes, no crash |
+
+Exact resuming and replays that match the test were offered as budget lines and not chosen. Both features are still built (5.4, 5.5), but they don't hold up the sprint.
+
+Measured with `sprint6-budget.ps1`. The practice tests ran on the final code. The trial ran before the last two fixes below; afterwards, a short run of the final code in four real games also trained, stopped and continued correctly.
+
+**A head start on Sprint 7:** in the trial, the agent already passed C0 in real Minecraft, with 100% on the separate test after 251,120 decisions (about 16 minutes). It then scored 0% on C1. That was with the old mining hint.
+
+**Problems found and fixed**
+
+| Problem | Fix |
+|---|---|
+| Learning to chop depended on luck: stopping early took the mining reward back, so beginners learned that mining is worth nothing | The mining hint pays for getting further than ever before in that life, and keeps it. It can't be farmed, and all three seeds then learned to chop |
+| With no reward to follow in C1, the agent's choices grew more random and it unlearned how to aim | Smaller exploration bonus (0.003 → 0.001) and larger mining hint (0.2 → 0.5) |
+| The "best" checkpoint was replaced by one that scored 0% on the next lesson | Passing a lesson now counts as the starting point for the next |
+| The fake world was too slow to train in | Each trunk is drawn as one piece: three times faster |
+
+The mining hint now differs from the S5 decision that moving away always takes a hint's reward back. Approaching and aiming still work that way.
+
+**Limits to remember**
+
+- The new mining hint is proven only in the fake world, which has no leaves, jumping or terrain.
+- Three seeds is a small sample. Seed 1 passed C1 with 88%, close to the 80% gate.
+- Two runs with the same seed don't match exactly, because the graphics card adds up numbers in varying order.
+- Outside Windows, `pyproject.toml` installs PyTorch without graphics card support.

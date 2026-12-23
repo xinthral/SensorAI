@@ -1,7 +1,9 @@
 """Turns what happened in a step into a reward, split by reason.
 
-Hints use a progress score from 0 to 1. They pay for the change in that score, so walking to a
-tree and back again earns nothing overall. Everything called "first" pays once per life.
+Hints use a progress score from 0 to 1. Approaching and aiming pay for the change in that score,
+so walking to a tree and back again earns nothing overall. Mining pays only for getting further
+than ever before in this life, and keeps it: a beginner always stops too early, and would learn
+nothing if that took the reward back. Everything called "first" pays once per life.
 """
 
 from sensorai.lessons import Lesson
@@ -32,12 +34,14 @@ class RewardEngine:
         self.targets = {vision_types.index(name) for name in lesson.target_blocks}
         self._earned: set[str] = set()
         self._progress: dict[str, float] = {}
+        self._mined = 0.0  # the furthest this life
         self._hint_scale = 1.0
 
     def reset(self, reply: pb.ResetReply, hint_scale: float = 1.0) -> None:
         self._earned = set()
         self._hint_scale = hint_scale
-        self._progress = self._measure(reply.observation, reply.telemetry)
+        self._progress = self._measure(reply.telemetry)
+        self._mined = self._mining(reply.observation)
 
     def step(self, reply: pb.StepReply, success: bool = False) -> dict[str, float]:
         """Reward by reason. Their sum is the step's reward."""
@@ -77,23 +81,30 @@ class RewardEngine:
             parts[reason] = parts.get(reason, 0) + value
 
     def _score_hints(self, reply: pb.StepReply, over: bool, parts: dict[str, float]) -> None:
-        now = self._measure(reply.observation, reply.telemetry)
+        now = self._measure(reply.telemetry)
         for name, before in self._progress.items():
             worth = getattr(self.lesson.rewards.hints, name) * self._hint_scale
             if worth:
                 after = 0.0 if over else self.discount * now[name]
                 parts[name] = worth * (after - before)
         self._progress = now
+        worth = self.lesson.rewards.hints.mining * self._hint_scale
+        further = max(0.0, self._mining(reply.observation) - self._mined)
+        self._mined += further
+        if worth:
+            parts["mining"] = worth * further
 
-    def _measure(self, seen: pb.Observation, telemetry: pb.Telemetry) -> dict[str, float]:
+    def _mining(self, seen: pb.Observation) -> float:
+        crosshair = seen.crosshair
+        return crosshair.break_progress if crosshair.type_id in self.targets else 0.0
+
+    def _measure(self, telemetry: pb.Telemetry) -> dict[str, float]:
         """How far along each hint is, from 0 to 1."""
         approach = aim = 0.0
         if telemetry.HasField("target_distance"):
             approach = 1 - min(telemetry.target_distance, APPROACH_RANGE) / APPROACH_RANGE
             aim = 1 - telemetry.target_angle / 180
-        crosshair = seen.crosshair
-        mining = crosshair.break_progress if crosshair.type_id in self.targets else 0.0
-        return {"approach": approach, "aim": aim, "mining": mining}
+        return {"approach": approach, "aim": aim}
 
 
 def describe(event: pb.Event) -> str:

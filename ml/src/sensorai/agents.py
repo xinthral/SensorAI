@@ -1,7 +1,8 @@
 """Agents that don't learn, to compare the learning one with.
 
-An agent answers for all games at once: `act(observations, masks, started)`, where `started`
-marks the games whose episode has just begun. They get exactly what the policy gets.
+An agent answers for all games at once: `act(observations, masks, started, seeds)`, where
+`started` marks the games whose episode has just begun and `seeds` are those episodes' seeds.
+They get exactly what the policy gets.
 """
 
 from typing import Protocol
@@ -15,7 +16,11 @@ from sensorai.v0 import sensorai_pb2 as pb
 
 class Agent(Protocol):
     def act(
-        self, observations: dict[str, np.ndarray], masks: np.ndarray, started: np.ndarray
+        self,
+        observations: dict[str, np.ndarray],
+        masks: np.ndarray,
+        started: np.ndarray,
+        seeds: np.ndarray,
     ) -> np.ndarray: ...
 
 
@@ -25,7 +30,7 @@ class RandomAgent:
     def __init__(self, seed: int = 0):
         self.rng = np.random.default_rng(seed)
 
-    def act(self, observations, masks, started) -> np.ndarray:
+    def act(self, observations, masks, started, seeds=None) -> np.ndarray:
         draws = self.rng.random(masks.shape) * masks
         ends = np.cumsum(controls.SIZES)[:-1]
         return np.stack([part.argmax(1) for part in np.split(draws, ends, axis=1)], axis=1)
@@ -40,7 +45,7 @@ class StickyRandomAgent(RandomAgent):
         super().__init__(seed)
         self._last: np.ndarray | None = None
 
-    def act(self, observations, masks, started) -> np.ndarray:
+    def act(self, observations, masks, started, seeds=None) -> np.ndarray:
         fresh = super().act(observations, masks, started)
         if self._last is not None:
             change = self.rng.random(fresh.shape) < self.CHANGE
@@ -62,7 +67,7 @@ class Lumberjack:
         self.log, self.leaves, self.drop = map(types.index, (self.LOG, self.LEAVES, self.DROP))
         self.yaw, self.pitch = controls.ray_angles(game)
 
-    def act(self, observations, masks, started) -> np.ndarray:
+    def act(self, observations, masks, started, seeds=None) -> np.ndarray:
         games = range(len(started))
         can_attack = masks[:, controls.STARTS["attack"] + 1]
         return np.stack(

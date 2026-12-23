@@ -173,6 +173,11 @@ class SensorAIVectorEnv(VectorEnv):
         self.assign = assign
         self._episodes = [Episode(list(b.game.vision_types), discount) for b in bridges]
 
+    @property
+    def seeds(self) -> np.ndarray:
+        """Each game's current episode seed. For repeatable choices and logs, not the policy."""
+        return np.array([episode.assignment.seed for episode in self._episodes])
+
     def reset(self, *, seed=None, options=None):
         """Seeds come from `assign`, so `seed` only affects `np_random`."""
         super().reset(seed=seed)

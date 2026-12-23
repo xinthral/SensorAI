@@ -46,7 +46,9 @@ class FakeGame:
             vision_columns=columns,
             vision_rows=rows,
         )
-        self._rays = np.stack(np.broadcast_arrays(columns[None], rows[:, None], 1.0), -1)
+        right, up = (a.ravel() for a in np.meshgrid(columns, rows))
+        # The crosshair is one more ray at the end.
+        self._rays = np.append(right, 0.0), np.append(up, 0.0)
         self._replies: list = []
         self._alive = False
         self._pending_damage = 0.0
@@ -66,12 +68,13 @@ class FakeGame:
         self._health, self._items, self._tick = 20.0, 0, 0
         self._chopped, self._chopping = 0, None
         self._speed = np.zeros(2)
-        self._logs: list[tuple[float, float, int]] = []  # x, z, height
-        while len(self._logs) < request.area.trees * TRUNK_HEIGHT:
-            x, z = rng.uniform(-self._half + 1, self._half - 1, 2)
-            others = np.array([(0, 0), *((a, b) for a, b, _ in self._logs)])
-            if np.hypot(*(others - (x, z)).T).min() > 2.5:
-                self._logs += [(x, z, h) for h in range(TRUNK_HEIGHT)]
+        trunks: list[tuple[float, float]] = []
+        while len(trunks) < request.area.trees:
+            spot = tuple(rng.uniform(-self._half + 1, self._half - 1, 2).tolist())
+            if all(math.dist(spot, other) > 2.5 for other in [(0, 0), *trunks]):
+                trunks.append(spot)
+        self._trunks = trunks
+        self._standing = np.ones((len(trunks), TRUNK_HEIGHT), bool)  # which logs are left
         self._drops: list[tuple[float, float, int]] = []  # x, z, tick it can be picked up
         self._alive = True
         self._replies.append(
@@ -133,17 +136,18 @@ class FakeGame:
             speed = SPRINT if action.sprint and ahead > 0 else WALK
             self._speed = speed * np.array([ahead, right]) / math.hypot(ahead, right)
         sin, cos = math.sin(self._yaw), math.cos(self._yaw)
+        blocking = self._standing[:, :2].any(1)
+        solid = [x for x, blocks in zip(self._trunks, blocking, strict=True) if blocks]
         for _ in range(TICKS):
             step = self._speed @ np.array([[sin, cos], [cos, -sin]])
             place = np.clip(self._place + step, -self._half, self._half)
-            trunks = [(x, z) for x, z, height in self._logs if height < 2]
-            if any(math.dist(place, trunk) < TRUNK_RADIUS + 0.3 for trunk in trunks):
+            if any(math.dist(place, x) < TRUNK_RADIUS + 0.3 for x in solid):
                 self._speed = np.zeros(2)
                 break
             self._place = place
 
     def _chop(self, attack: bool, events: list[pb.Event]) -> None:
-        distance, target = self._aim()
+        distance, target = self._aim(*self._cast(self._crosshair()))
         log = target if attack and distance <= REACH and isinstance(target, tuple) else None
         if log is None or log != self._chopping:
             self._chopped = 0
@@ -152,8 +156,8 @@ class FakeGame:
             return
         self._chopped += TICKS
         if self._chopped >= CHOP_TICKS:
-            self._logs.remove(log)
-            self._drops.append((log[0], log[1], self._tick + PICKUP_DELAY))
+            self._standing[log] = False
+            self._drops.append((*self._trunks[log[0]], self._tick + PICKUP_DELAY))
             self._chopped, self._chopping = 0, None
             events.append(self._event(block_broken=pb.BlockEvent(block="minecraft:oak_log")))
 
@@ -177,44 +181,66 @@ class FakeGame:
                 self._alive = False
                 events.append(self._event(death=pb.Death(cause="minecraft:generic")))
 
-    def _cast(self, rays: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """Distance and index of what each ray meets: -1 nothing, 0 grass, then logs, drops."""
+    def _crosshair(self) -> tuple[np.ndarray, np.ndarray]:
+        return self._rays[0][-1:], self._rays[1][-1:]
+
+    def _cast(self, rays: tuple[np.ndarray, np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
+        """Distance and number of what each ray meets.
+
+        Numbers: -1 nothing, 0 grass, then every log, trunk by trunk, then the drops.
+        """
+        right, up = rays
         pitch, yaw = math.radians(self._pitch), self._yaw
-        up = rays[..., 1] * math.cos(pitch) - rays[..., 2] * math.sin(pitch)
-        ahead = rays[..., 1] * math.sin(pitch) + rays[..., 2] * math.cos(pitch)
-        right = rays[..., 0]
+        ahead = up * math.sin(pitch) + math.cos(pitch)
+        up = up * math.cos(pitch) - math.sin(pitch)
         length = np.sqrt(up**2 + ahead**2 + right**2)
         x = (ahead * math.sin(yaw) + right * math.cos(yaw)) / length
         z = (ahead * math.cos(yaw) - right * math.sin(yaw)) / length
         up = up / length
         with np.errstate(divide="ignore", invalid="ignore"):
-            nearest = np.where(up < 0, -EYE / up, np.inf)
-            index = np.where(np.isfinite(nearest), 0, -1)
-            columns = [(a, b, h, h + 1, TRUNK_RADIUS) for a, b, h in self._logs]
-            columns += [(a, b, 0, DROP_HEIGHT, DROP_RADIUS) for a, b, _ in self._drops]
-            for i, (a, b, low, high, radius) in enumerate(columns, 1):
-                a, b = a - self._place[0], b - self._place[1]
-                flat = x**2 + z**2
-                along = (a * x + b * z) / flat
-                inside = radius**2 - (a**2 + b**2 - along**2 * flat)
-                hit = along - np.sqrt(inside / flat)
-                height = EYE + hit * up
-                met = (hit > 0) & (low <= height) & (height < high) & (hit < nearest)
-                nearest = np.where(met, hit, nearest)
-                index = np.where(met, i, index)
-        return nearest, index
+            ground = np.where(up < 0, -EYE / up, np.inf)
+            nearest, index = ground, np.where(np.isfinite(ground), 0, -1)
+            spots = [*self._trunks, *((a, b) for a, b, _ in self._drops)]
+            if not spots:
+                return nearest, index
+            # One row per trunk or drop: where each ray enters that upright cylinder.
+            trunks = len(self._trunks)
+            a, b = (np.array(spots) - self._place).T[:, :, None]
+            radius = np.full((len(spots), 1), DROP_RADIUS)
+            radius[:trunks] = TRUNK_RADIUS
+            flat = x**2 + z**2
+            along = (a * x + b * z) / flat
+            hit = along - np.sqrt((radius**2 - (a**2 + b**2 - along**2 * flat)) / flat)
+            height = EYE + hit * up
+            met = hit > 0
+            level = np.clip(np.nan_to_num(height[:trunks]), 0, TRUNK_HEIGHT - 1e-6).astype(int)
+            rows = np.arange(trunks)[:, None]
+            met[:trunks] &= (height[:trunks] >= 0) & (height[:trunks] < TRUNK_HEIGHT)
+            met[:trunks] &= self._standing[rows, level]
+            met[trunks:] &= (height[trunks:] >= 0) & (height[trunks:] < DROP_HEIGHT)
+            hit = np.where(met, hit, np.inf)
+        first = hit.argmin(0)
+        distance = hit[first, np.arange(len(first))]
+        numbers = np.empty(hit.shape, int)
+        numbers[:trunks] = 1 + rows * TRUNK_HEIGHT + level
+        numbers[trunks:] = 1 + trunks * TRUNK_HEIGHT + np.arange(len(spots) - trunks)[:, None]
+        closer = distance < nearest
+        number = numbers[first, np.arange(len(first))]
+        return np.where(closer, distance, nearest), np.where(closer, number, index)
 
-    def _aim(self) -> tuple[float, tuple | int]:
-        """Distance and what the crosshair is on: a log, or a type number."""
-        distance, index = self._cast(np.array([[0.0, 0.0, 1.0]]))
-        i = int(index[0])
-        if 1 <= i <= len(self._logs):
-            return float(distance[0]), self._logs[i - 1]
-        return float(distance[0]), GRASS_ID if i == 0 else 0 if i < 0 else DROP_ID
+    def _aim(self, distance: np.ndarray, index: np.ndarray) -> tuple[float, tuple | int]:
+        """Distance and what the last ray is on: a log (trunk, height), or a type number."""
+        i = int(index[-1])
+        if 1 <= i <= self._standing.size:
+            return float(distance[-1]), divmod(i - 1, TRUNK_HEIGHT)
+        return float(distance[-1]), GRASS_ID if i == 0 else 0 if i < 0 else DROP_ID
 
     def _observe(self) -> pb.Observation:
         distance, index = self._cast(self._rays)
-        kinds = np.array([0, GRASS_ID, *[LOG_ID] * len(self._logs), *[DROP_ID] * len(self._drops)])
+        reach, target = self._aim(distance, index)
+        distance, index = (a[:-1].reshape(ROWS, COLUMNS) for a in (distance, index))
+        logs = self._standing.size
+        kinds = np.array([0, GRASS_ID, *[LOG_ID] * logs, *[DROP_ID] * len(self._drops)])
         nothing = np.zeros((ROWS, COLUMNS))
         vision = VisionArrays(
             kinds[index + 1],
@@ -223,7 +249,6 @@ class FakeGame:
             nothing,
             nothing,
         )
-        reach, target = self._aim()
         items, counts = np.zeros(SLOTS), np.zeros(SLOTS)
         if self._items:
             items[0], counts[0] = 1, self._items
@@ -252,8 +277,10 @@ class FakeGame:
     def _telemetry(self) -> pb.Telemetry:
         x, z = self._place
         telemetry = pb.Telemetry(x=x, z=z, client_tick=self._tick, server_tick=self._tick)
-        if self._logs:
-            to = np.array(self._logs) + (-x, -z, 0.5 - EYE)
+        if self._standing.any():
+            trunk, height = self._standing.nonzero()
+            spots = np.array(self._trunks)[trunk]
+            to = np.column_stack([spots[:, 0] - x, spots[:, 1] - z, height + 0.5 - EYE])
             distances = np.linalg.norm(to, axis=1)
             i = distances.argmin()
             pitch = math.radians(self._pitch)

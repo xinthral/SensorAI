@@ -35,10 +35,11 @@ class Game:
         properties: dict[str, object] | None = None,
         heap_mb: int = DEFAULT_HEAP_MB,
         extra_mods: str | None = None,
+        size: tuple[int, int] = (480, 270),
     ):
         """`properties` are mod settings without the `sensorai.` prefix.
 
-        `extra_mods` is a mod jar to load as well.
+        `extra_mods` is a mod jar to load as well. `size` is the window's, in pixels.
         """
         self.name = name
         self.port = port
@@ -58,7 +59,7 @@ class Game:
             *(f"-Dsensorai.{key}={_text(value)}" for key, value in settings.items()),
             *([f"-Dfabric.addMods={extra_mods}"] if extra_mods else []),
             f"@{MOD / 'build' / 'launch.args'}",
-            *("--width", "480", "--height", "270"),
+            *("--width", str(size[0]), "--height", str(size[1])),
         ]
         with (self.folder / "console.log").open("w") as console:
             self.process = subprocess.Popen(

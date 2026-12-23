@@ -130,6 +130,22 @@ Without a test-world setting, the game waits at the title screen until someone o
 - **Seeds:** training uses 0 to 999,999 and the separate tests start at 1,000,000.
 - **Choices that aren't allowed** are replaced by doing nothing.
 
+## Trainer
+
+| Module | Job |
+|---|---|
+| `network` | What the agent sees now goes through an encoder, then an LSTM for memory, then to one preference per choice and an estimate of the reward to come. At most 2^22 parameters |
+| `ppo` | The learning algorithm. It plays all games for 430 decisions each, learns from them, and repeats |
+| `training` | The full loop: playing, learning, separate tests, logs and checkpoints |
+| `train`, `watch` | The commands for training in real games and for watching a saved agent |
+
+- **Memory** is trained on stretches of 215 decisions (43 seconds) and cleared at the start of every episode.
+- **Randomness:** the agent draws its choices at random, in tests too. In tests and when watching, each episode's draws come from its seed.
+- **The games wait** while the agent learns.
+- **Run folder:** `ml/runs/<name>/` holds the config, TensorBoard logs, one line per episode in `episodes.jsonl`, and the checkpoints: the last 5, the best, and one per separate test. It is not in git.
+- **Continuing:** a restarted run gets back its network, optimizer, curriculum and random numbers. The episodes under way are lost and new ones start.
+- **Compatibility:** a checkpoint only loads in a game with the same blocks, items, effects and screens.
+
 ## Logged data
 
 - **Per episode:** seed, stage, reward by component, advancements with timestamps, survival time, cause of death
