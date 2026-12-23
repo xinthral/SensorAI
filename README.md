@@ -5,7 +5,7 @@ A Minecraft mod meant to expose sensory data for machine learning control. We al
 ## Overview
 The mod reports what a player could perceive and applies keyboard and mouse inputs. A Python project learns to play through it, aiming to unlock as many advancements as possible in a single life.
 
-**Status:** Sprint 7 done, and with it the first win. Starting from nothing, the agent learns to walk to a tree and chop it in Minecraft in about half an hour. It managed this in three runs out of three, on a flat practice area. Sprint 8 is built: the agent can now see and use the inventory and crafting screens. A scripted player turned logs into a wooden pickaxe that way in 100 of 100 starts. What remains is a training run to check that the first lessons can still be learned.
+**Status:** Sprint 7 done, and with it the first win. Starting from nothing, the agent learns to walk to a tree and chop it in Minecraft in about half an hour. It managed this in three runs out of three, on a flat practice area. Sprint 8 is done too: the agent can now see and use the inventory and crafting screens. A scripted player turned logs into a wooden pickaxe that way in 100 of 100 starts. The first lessons can still be learned from nothing with the new senses. Next is Sprint 9: teaching the agent to craft.
 
 ## Layout
 - [mod/](mod/README.md): the Minecraft mod (Java)
