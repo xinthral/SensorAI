@@ -1,0 +1,77 @@
+SensorAI Proprietary License
+Version 1.0
+
+Copyright (c) 2026 XinthralLLC. All rights reserved.
+
+1. Definitions
+
+"Software" means the SensorAI source code, compiled files, documentation and
+other files that this license accompanies, except Third-Party Components.
+"Owner" means XinthralLLC.
+"You" means an individual person using or sharing the Software.
+"Third-Party Components" means the materials listed in THIRD_PARTY_NOTICES.md.
+
+2. What you may do
+
+Subject to this license, the Owner grants You a worldwide, royalty-free,
+non-exclusive, non-transferable license to:
+
+  a. download, build, install and run the Software; and
+  b. copy and redistribute the Software, in source or compiled form, if it is
+     complete and unaltered and includes this license and
+     THIRD_PARTY_NOTICES.md.
+
+Building the Software with its supplied build scripts, and changing settings
+through configuration files or options it provides for that purpose, are use of
+the Software and not alteration.
+
+3. What you may not do
+
+Without the Owner's prior written permission, You may not:
+
+  a. alter, adapt, translate or create derivative works of the Software, or
+     distribute any altered version of it;
+  b. claim ownership or authorship of the Software, or remove or change any
+     copyright, license or attribution notice;
+  c. sublicense the Software or place it under other terms; or
+  d. use the Owner's names or marks to suggest endorsement.
+
+4. Recipients
+
+Each individual who receives the Software from You receives a license directly
+from the Owner under these same terms.
+
+5. Ownership
+
+The Software is licensed, not sold. The Owner keeps all right, title and
+interest in it. All rights not expressly granted are reserved.
+
+6. Others
+
+This license covers individuals only. Companies, institutions and other
+organizations need the Owner's prior written permission.
+
+7. Third-party components and other rights
+
+Third-Party Components are covered by their own licenses, and nothing here
+limits rights granted by those licenses. Nothing here limits rights that cannot
+be waived by law, or rights that a hosting service's terms grant to its users.
+
+8. Termination
+
+This license ends automatically if You break its terms. You must then stop
+using and distributing the Software and delete Your copies. Licenses already
+received by others who follow these terms continue. Sections 3, 5, 7, 8, 9 and
+10 survive termination.
+
+9. No warranty
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+PURPOSE, TITLE AND NONINFRINGEMENT.
+
+10. Limitation of liability
+
+TO THE EXTENT PERMITTED BY LAW, THE OWNER IS NOT LIABLE FOR ANY CLAIM, DAMAGES
+OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR ITS USE OR DISTRIBUTION,
+WHETHER IN CONTRACT, TORT OR OTHERWISE.
