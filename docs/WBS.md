@@ -69,8 +69,8 @@ G1 means 1M decisions in under 3 hours. If it is missed, revisit rendering, inst
 
 | Done | ID | Work package | Size | Needs |
 |---|---|---|---|---|
-| [ ] | 6.1 | Train C0 and C1 | L | 3.6, 5.1, 5.3, 5.4, 5.5 |
-| [ ] | **G2** | **Gate: first win, the agent reliably chops a tree** | – | 6.1 |
+| [x] | 6.1 | Train C0 and C1 | L | 3.6, 5.1, 5.3, 5.4, 5.5 |
+| [x] | **G2** | **Gate: first win, the agent reliably chops a tree** | – | 6.1 |
 | [ ] | 6.2 | Train C2 to C4 (GUI crafting) | L | G2, 3.5 |
 | [ ] | **G3** | **Gate: crafts a wooden pickaxe** | – | 6.2 |
 | [ ] | 6.3 | Only if 6.2 stalls after two reward or lesson revisions: record demos, pretrain by imitation | L | 3.8 |
