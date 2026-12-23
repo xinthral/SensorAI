@@ -17,6 +17,8 @@ class VisionArrays(NamedTuple):
     type_id: np.ndarray
     distance: np.ndarray
     light: np.ndarray
+    back_type_id: np.ndarray
+    back_distance: np.ndarray
 
 
 class SlotArrays(NamedTuple):
@@ -33,6 +35,8 @@ def unpack_vision(vision: pb.Vision) -> VisionArrays:
         np.frombuffer(vision.type_id, UINT16).reshape(shape),
         np.frombuffer(vision.distance, FLOAT32).reshape(shape),
         np.frombuffer(vision.light, UINT8).reshape(shape),
+        np.frombuffer(vision.back_type_id, UINT16).reshape(shape),
+        np.frombuffer(vision.back_distance, FLOAT32).reshape(shape),
     )
 
 
@@ -44,6 +48,8 @@ def pack_vision(arrays: VisionArrays) -> pb.Vision:
         type_id=arrays.type_id.astype(UINT16).tobytes(),
         distance=arrays.distance.astype(FLOAT32).tobytes(),
         light=arrays.light.astype(UINT8).tobytes(),
+        back_type_id=arrays.back_type_id.astype(UINT16).tobytes(),
+        back_distance=arrays.back_distance.astype(FLOAT32).tobytes(),
     )
 
 

@@ -13,7 +13,7 @@ On Linux or macOS, use `./gradlew build`. The jar lands in `build/libs/`.
 | Task | What it does |
 |---|---|
 | `runClient` | Starts the game with the mod loaded |
-| `runClientGameTest` | Starts the game, runs the in-game checks, exits |
+| `runClientGameTest` | Starts the game, checks that vision never shows hidden blocks, exits. Pictures land in `build/run/clientGameTest/screenshots/` |
 | `roundTripTest` | Sends a sample message to Python and back; also needs [uv](https://docs.astral.sh/uv/) |
 
 Java message classes are generated from [`proto/`](../proto/sensorai/v0/sensorai.proto) during the build.

@@ -49,7 +49,7 @@ class Hello(_message.Message):
     def __init__(self, schema_version: _Optional[int] = ...) -> None: ...
 
 class HelloReply(_message.Message):
-    __slots__ = ("schema_version", "mod_version", "minecraft_version", "vision_types", "item_types", "effect_types", "screen_types", "advancements")
+    __slots__ = ("schema_version", "mod_version", "minecraft_version", "vision_types", "item_types", "effect_types", "screen_types", "vision_columns", "vision_rows")
     SCHEMA_VERSION_FIELD_NUMBER: _ClassVar[int]
     MOD_VERSION_FIELD_NUMBER: _ClassVar[int]
     MINECRAFT_VERSION_FIELD_NUMBER: _ClassVar[int]
@@ -57,7 +57,8 @@ class HelloReply(_message.Message):
     ITEM_TYPES_FIELD_NUMBER: _ClassVar[int]
     EFFECT_TYPES_FIELD_NUMBER: _ClassVar[int]
     SCREEN_TYPES_FIELD_NUMBER: _ClassVar[int]
-    ADVANCEMENTS_FIELD_NUMBER: _ClassVar[int]
+    VISION_COLUMNS_FIELD_NUMBER: _ClassVar[int]
+    VISION_ROWS_FIELD_NUMBER: _ClassVar[int]
     schema_version: int
     mod_version: str
     minecraft_version: str
@@ -65,11 +66,20 @@ class HelloReply(_message.Message):
     item_types: _containers.RepeatedScalarFieldContainer[str]
     effect_types: _containers.RepeatedScalarFieldContainer[str]
     screen_types: _containers.RepeatedScalarFieldContainer[str]
-    advancements: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, schema_version: _Optional[int] = ..., mod_version: _Optional[str] = ..., minecraft_version: _Optional[str] = ..., vision_types: _Optional[_Iterable[str]] = ..., item_types: _Optional[_Iterable[str]] = ..., effect_types: _Optional[_Iterable[str]] = ..., screen_types: _Optional[_Iterable[str]] = ..., advancements: _Optional[_Iterable[str]] = ...) -> None: ...
+    vision_columns: _containers.RepeatedScalarFieldContainer[float]
+    vision_rows: _containers.RepeatedScalarFieldContainer[float]
+    def __init__(self, schema_version: _Optional[int] = ..., mod_version: _Optional[str] = ..., minecraft_version: _Optional[str] = ..., vision_types: _Optional[_Iterable[str]] = ..., item_types: _Optional[_Iterable[str]] = ..., effect_types: _Optional[_Iterable[str]] = ..., screen_types: _Optional[_Iterable[str]] = ..., vision_columns: _Optional[_Iterable[float]] = ..., vision_rows: _Optional[_Iterable[float]] = ...) -> None: ...
+
+class LessonArea(_message.Message):
+    __slots__ = ("size", "trees")
+    SIZE_FIELD_NUMBER: _ClassVar[int]
+    TREES_FIELD_NUMBER: _ClassVar[int]
+    size: int
+    trees: int
+    def __init__(self, size: _Optional[int] = ..., trees: _Optional[int] = ...) -> None: ...
 
 class ResetRequest(_message.Message):
-    __slots__ = ("kind", "seed", "task_id")
+    __slots__ = ("kind", "seed", "task_id", "area")
     class Kind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
         __slots__ = ()
         KIND_UNSPECIFIED: _ClassVar[ResetRequest.Kind]
@@ -81,34 +91,40 @@ class ResetRequest(_message.Message):
     KIND_FIELD_NUMBER: _ClassVar[int]
     SEED_FIELD_NUMBER: _ClassVar[int]
     TASK_ID_FIELD_NUMBER: _ClassVar[int]
+    AREA_FIELD_NUMBER: _ClassVar[int]
     kind: ResetRequest.Kind
     seed: int
     task_id: int
-    def __init__(self, kind: _Optional[_Union[ResetRequest.Kind, str]] = ..., seed: _Optional[int] = ..., task_id: _Optional[int] = ...) -> None: ...
+    area: LessonArea
+    def __init__(self, kind: _Optional[_Union[ResetRequest.Kind, str]] = ..., seed: _Optional[int] = ..., task_id: _Optional[int] = ..., area: _Optional[_Union[LessonArea, _Mapping]] = ...) -> None: ...
 
 class ResetReply(_message.Message):
-    __slots__ = ("observation", "telemetry")
+    __slots__ = ("observation", "telemetry", "advancements")
     OBSERVATION_FIELD_NUMBER: _ClassVar[int]
     TELEMETRY_FIELD_NUMBER: _ClassVar[int]
+    ADVANCEMENTS_FIELD_NUMBER: _ClassVar[int]
     observation: Observation
     telemetry: Telemetry
-    def __init__(self, observation: _Optional[_Union[Observation, _Mapping]] = ..., telemetry: _Optional[_Union[Telemetry, _Mapping]] = ...) -> None: ...
+    advancements: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, observation: _Optional[_Union[Observation, _Mapping]] = ..., telemetry: _Optional[_Union[Telemetry, _Mapping]] = ..., advancements: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class StepReply(_message.Message):
-    __slots__ = ("observation", "events", "telemetry", "dead", "queue_nanos", "game_nanos")
+    __slots__ = ("observation", "events", "telemetry", "dead", "queue_nanos", "game_nanos", "sense_nanos")
     OBSERVATION_FIELD_NUMBER: _ClassVar[int]
     EVENTS_FIELD_NUMBER: _ClassVar[int]
     TELEMETRY_FIELD_NUMBER: _ClassVar[int]
     DEAD_FIELD_NUMBER: _ClassVar[int]
     QUEUE_NANOS_FIELD_NUMBER: _ClassVar[int]
     GAME_NANOS_FIELD_NUMBER: _ClassVar[int]
+    SENSE_NANOS_FIELD_NUMBER: _ClassVar[int]
     observation: Observation
     events: _containers.RepeatedCompositeFieldContainer[Event]
     telemetry: Telemetry
     dead: bool
     queue_nanos: int
     game_nanos: int
-    def __init__(self, observation: _Optional[_Union[Observation, _Mapping]] = ..., events: _Optional[_Iterable[_Union[Event, _Mapping]]] = ..., telemetry: _Optional[_Union[Telemetry, _Mapping]] = ..., dead: _Optional[bool] = ..., queue_nanos: _Optional[int] = ..., game_nanos: _Optional[int] = ...) -> None: ...
+    sense_nanos: int
+    def __init__(self, observation: _Optional[_Union[Observation, _Mapping]] = ..., events: _Optional[_Iterable[_Union[Event, _Mapping]]] = ..., telemetry: _Optional[_Union[Telemetry, _Mapping]] = ..., dead: _Optional[bool] = ..., queue_nanos: _Optional[int] = ..., game_nanos: _Optional[int] = ..., sense_nanos: _Optional[int] = ...) -> None: ...
 
 class Observation(_message.Message):
     __slots__ = ("vision", "crosshair", "body", "inventory", "gui", "context")
@@ -127,18 +143,22 @@ class Observation(_message.Message):
     def __init__(self, vision: _Optional[_Union[Vision, _Mapping]] = ..., crosshair: _Optional[_Union[Crosshair, _Mapping]] = ..., body: _Optional[_Union[Body, _Mapping]] = ..., inventory: _Optional[_Union[Inventory, _Mapping]] = ..., gui: _Optional[_Union[Gui, _Mapping]] = ..., context: _Optional[_Union[Context, _Mapping]] = ...) -> None: ...
 
 class Vision(_message.Message):
-    __slots__ = ("width", "height", "type_id", "distance", "light")
+    __slots__ = ("width", "height", "type_id", "distance", "light", "back_type_id", "back_distance")
     WIDTH_FIELD_NUMBER: _ClassVar[int]
     HEIGHT_FIELD_NUMBER: _ClassVar[int]
     TYPE_ID_FIELD_NUMBER: _ClassVar[int]
     DISTANCE_FIELD_NUMBER: _ClassVar[int]
     LIGHT_FIELD_NUMBER: _ClassVar[int]
+    BACK_TYPE_ID_FIELD_NUMBER: _ClassVar[int]
+    BACK_DISTANCE_FIELD_NUMBER: _ClassVar[int]
     width: int
     height: int
     type_id: bytes
     distance: bytes
     light: bytes
-    def __init__(self, width: _Optional[int] = ..., height: _Optional[int] = ..., type_id: _Optional[bytes] = ..., distance: _Optional[bytes] = ..., light: _Optional[bytes] = ...) -> None: ...
+    back_type_id: bytes
+    back_distance: bytes
+    def __init__(self, width: _Optional[int] = ..., height: _Optional[int] = ..., type_id: _Optional[bytes] = ..., distance: _Optional[bytes] = ..., light: _Optional[bytes] = ..., back_type_id: _Optional[bytes] = ..., back_distance: _Optional[bytes] = ...) -> None: ...
 
 class Crosshair(_message.Message):
     __slots__ = ("type_id", "in_reach", "break_progress")

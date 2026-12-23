@@ -25,6 +25,8 @@ def test_vision_survives_packing():
         np.arange(576).reshape(shape) + 60000,
         np.linspace(0, 64, 576, dtype=np.float32).reshape(shape),
         np.arange(576).reshape(shape) % 16,
+        np.arange(576).reshape(shape) + 1,
+        np.linspace(1, 128, 576, dtype=np.float32).reshape(shape),
     )
     after = arrays.unpack_vision(arrays.pack_vision(before))
     for old, new in zip(before, after, strict=True):

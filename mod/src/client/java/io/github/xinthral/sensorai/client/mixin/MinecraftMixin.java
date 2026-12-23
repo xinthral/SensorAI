@@ -62,6 +62,13 @@ abstract class MinecraftMixin {
 		return pausing && !Lockstep.isActive();
 	}
 
+	/** Otherwise mining stops whenever the window isn't focused. */
+	@ModifyExpressionValue(method = "handleKeybinds", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/MouseHandler;isMouseGrabbed()Z"))
+	private boolean sensorai$mineInBackground(boolean grabbed) {
+		return grabbed || Lockstep.isActive();
+	}
+
 	@Inject(method = "pauseIfInactive", at = @At("HEAD"), cancellable = true)
 	private void sensorai$runInBackground(CallbackInfo ci) {
 		if (Lockstep.isActive()) {
