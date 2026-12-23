@@ -26,4 +26,4 @@ time = -0.001                    # per decision
 [rewards.hints]                  # what a perfect score is worth; see rewards.py
 approach = 0.2
 aim = 0.1
-mining = 0.2
+mining = 0.5

@@ -95,12 +95,22 @@ def test_walking_to_the_tree_and_back_pays_nothing(round_trips):
     assert earned < 0
 
 
-def test_starting_to_mine_over_and_over_pays_nothing():
+def test_starting_to_mine_over_and_over_pays_only_the_first_time():
     rewards = engine(C1, looking_at=LOG_ID)
-    earned = 0.0
+    earned = []
     for progress in [0.3, 0.6, 0.9, 0] * 10:
-        earned += total(rewards.step(step(looking_at=LOG_ID, progress=progress)))
-    assert earned < 0
+        earned.append(rewards.step(step(looking_at=LOG_ID, progress=progress))["mining"])
+    assert sum(earned) == pytest.approx(0.9 * C1.rewards.hints.mining)
+    assert sum(earned[3:]) == 0
+
+
+def test_mining_without_finishing_is_worth_less_than_the_lesson():
+    rewards = C1.rewards
+    assert rewards.hints.mining < rewards.success
+
+
+def test_mining_a_log_by_hand_pays_a_little_each_decision():
+    assert C1.rewards.hints.mining * 4 / 60 <= 0.05
 
 
 def test_mining_something_else_pays_nothing():

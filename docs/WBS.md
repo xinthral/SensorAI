@@ -58,10 +58,10 @@ G1 means 1M decisions in under 3 hours. If it is missed, revisit rendering, inst
 | Done | ID | Work package | Size | Needs |
 |---|---|---|---|---|
 | [x] | 5.1 | Random and scripted baselines | S | 4.1 |
-| [ ] | 5.2 | PPO in readable, CleanRL style; check on a standard small environment first | M | 1.2 |
-| [ ] | 5.3 | Policy network: embeddings, ray encoder, inventory encoder, LSTM memory | L | 4.4, 5.2 |
-| [ ] | 5.4 | Checkpoints, resume, TensorBoard, saved config per run | M | 5.2 |
-| [ ] | 5.5 | Evaluation on fixed held-out seeds; replay viewer | M | 4.1, 4.3 |
+| [x] | 5.2 | PPO in readable, CleanRL style; check on a standard small environment first | M | 1.2 |
+| [x] | 5.3 | Policy network: embeddings, ray encoder, inventory encoder, LSTM memory | L | 4.4, 5.2 |
+| [x] | 5.4 | Checkpoints, resume, TensorBoard, saved config per run | M | 5.2 |
+| [x] | 5.5 | Evaluation on fixed held-out seeds; replay viewer | M | 4.1, 4.3 |
 
 4.2, 4.4, 5.2, 5.3 and 5.4 don't need a working game connection, so they can proceed alongside sections 2 and 3.
 

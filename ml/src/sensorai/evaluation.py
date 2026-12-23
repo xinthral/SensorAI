@@ -42,7 +42,7 @@ def evaluate(
     observed, infos = env.reset()
     started = np.ones(len(bridges), bool)
     while len(episodes) < len(wanted):
-        actions = agent.act(observed, infos["action_mask"], started)
+        actions = agent.act(observed, infos["action_mask"], started, env.seeds)
         observed, _, terminated, truncated, infos = env.step(actions)
         started = terminated | truncated
         for i in np.flatnonzero(started):
