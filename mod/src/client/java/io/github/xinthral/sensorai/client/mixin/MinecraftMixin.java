@@ -1,11 +1,14 @@
 package io.github.xinthral.sensorai.client.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.xinthral.sensorai.client.Lockstep;
 import io.github.xinthral.sensorai.client.SensorAIClient;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.resources.model.sprite.AtlasManager;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -29,6 +32,27 @@ abstract class MinecraftMixin {
 		} else {
 			lockstep.tick(self, () -> tick.call(self));
 		}
+	}
+
+	@WrapWithCondition(method = "runTick", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/Minecraft;renderFrame(Z)V"))
+	private boolean sensorai$skipDrawing(Minecraft self, boolean advanceGameTime) {
+		Lockstep lockstep = SensorAIClient.lockstep();
+		return lockstep == null || lockstep.shouldDraw(self);
+	}
+
+	/** Animated textures upload to the GPU every tick, which piles up when no frame is drawn. */
+	@WrapWithCondition(method = "runTick", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/resources/model/sprite/AtlasManager;tick()V"))
+	private boolean sensorai$skipTextureAnimation(AtlasManager atlases) {
+		return !Lockstep.isActive();
+	}
+
+	@WrapWithCondition(method = "tick", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/multiplayer/ClientLevel;animateTick(III)V"))
+	private boolean sensorai$skipEffects(ClientLevel level, int x, int y, int z) {
+		Lockstep lockstep = SensorAIClient.lockstep();
+		return lockstep == null || !lockstep.skipsEffects();
 	}
 
 	/** A paused client would stop ticking while the server's turn still counts. */

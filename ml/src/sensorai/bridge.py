@@ -41,7 +41,18 @@ class Bridge:
 
     def step(self, action: pb.Action) -> pb.StepReply:
         """Holds `action` for one step. After `dead`, reset before stepping again."""
-        return self._ask(pb.AgentMessage(step=action), "step")
+        self.send_step(action)
+        return self.receive_step()
+
+    def send_step(self, action: pb.Action) -> None:
+        """First half of `step`, so several games can work at the same time."""
+        self._send(pb.AgentMessage(step=action))
+
+    def receive_step(self) -> pb.StepReply:
+        return self._receive("step")
+
+    def set_reply_timeout(self, seconds: float) -> None:
+        self._socket.settimeout(seconds)
 
     def close(self) -> None:
         self._socket.close()
@@ -53,9 +64,19 @@ class Bridge:
         self.close()
 
     def _ask(self, message: pb.AgentMessage, expected: str):
+        self._send(message)
+        return self._receive(expected)
+
+    def _send(self, message: pb.AgentMessage) -> None:
         body = message.SerializeToString()
         try:
             self._socket.sendall(_LENGTH.pack(len(body)) + body)
+        except OSError as e:
+            self.close()
+            raise BridgeError(f"lost the connection to the game: {e}") from e
+
+    def _receive(self, expected: str):
+        try:
             (length,) = _LENGTH.unpack(self._read(_LENGTH.size))
             reply = pb.ModMessage.FromString(self._read(length))
         except OSError as e:

@@ -22,12 +22,12 @@ The highest-risk work, so it comes first.
 | Done | ID | Work package | Size | Needs |
 |---|---|---|---|---|
 | [x] | 2.1 | Lockstep tick control across client and server threads | L | 1.2 |
-| [ ] | 2.2 | Uncapped tick rate; minimal or no world rendering | L | 2.1 |
+| [x] | 2.2 | Uncapped tick rate; minimal or no world rendering | L | 2.1 |
 | [x] | 2.3 | TCP bridge with timeouts and reconnect | M | 1.3 |
 | [ ] | 2.4 | Soft reset | M | 2.1 |
 | [ ] | 2.5 | Hard reset with seed | M | 2.1 |
-| [ ] | 2.6 | Several instances with separate ports and folders | M | 2.3 |
-| [ ] | **G1** | **Gate: ≥ 100 decisions/s in total** | – | 2.2, 2.6 |
+| [x] | 2.6 | Several instances with separate ports and folders | M | 2.3 |
+| [x] | **G1** | **Gate: ≥ 100 decisions/s in total** | – | 2.2, 2.6 |
 
 G1 means 1M decisions in under 3 hours. If it is missed, revisit rendering, instance count or decision rate before continuing. Re-measure once ray vision (3.1) is in, since sensing adds cost.
 

@@ -5,42 +5,24 @@ Usage: uv run python scripts/sprint2_budget.py [--steps 10000]
 
 import argparse
 import faulthandler
-import os
 import random
-import signal
 import statistics
 import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
+
+from budget_common import progress, random_action, report
 
 from sensorai.bridge import Bridge, BridgeError
+from sensorai.games import Game, export_launch
 from sensorai.v0 import sensorai_pb2 as pb
 
-MOD = Path(__file__).resolve().parents[2] / "mod"
-GAMES = {"A": 5561, "B": 5562}
 TICKS_PER_STEP = 4
 RESET_TICKS = 10  # when the terrain is already loaded
 REPEAT_STEPS = 500
 REPLY_TIMEOUT = 30
-SILENCE_LIMIT = 5  # seconds; set for game B in mod/build.gradle
-
-
-def progress(text: str) -> None:
-    print(f"[{time.strftime('%X')}] {text}", file=sys.stderr, flush=True)
-
-
-def random_action(rng: random.Random) -> pb.Action:
-    return pb.Action(
-        move=rng.choice([0, 1, 1, 2]),
-        strafe=rng.randrange(3),
-        jump=rng.random() < 0.3,
-        sneak=rng.random() < 0.1,
-        sprint=rng.random() < 0.3,
-        mouse_x=rng.uniform(-30, 30),
-        mouse_y=rng.uniform(-10, 10),
-    )
+SILENCE_LIMIT = 5  # seconds, for game B
 
 
 def trajectory(bridge: Bridge) -> list[tuple]:
@@ -101,7 +83,7 @@ def check_long_run(bridge: Bridge, steps: int) -> dict[str, tuple[bool, str]]:
     }
 
 
-def check_silence(bridge: Bridge) -> tuple[bool, str]:
+def check_silence(bridge: Bridge, game: Game) -> tuple[bool, str]:
     """An agent that stops answering is dropped, the world stays frozen, and it can come back."""
     before = bridge.reset().telemetry.client_tick
     time.sleep(SILENCE_LIMIT + 2)
@@ -110,7 +92,7 @@ def check_silence(bridge: Bridge) -> tuple[bool, str]:
         return False, "still connected after the time limit"
     except BridgeError:
         pass
-    with Bridge(GAMES["B"], reply_timeout=REPLY_TIMEOUT) as again:
+    with game.connect(REPLY_TIMEOUT) as again:
         ran = again.reset().telemetry.client_tick - before
     return (
         ran == RESET_TICKS,
@@ -152,73 +134,31 @@ def run_victim(port: int) -> None:
             print(bridge.step(pb.Action(move=1)).telemetry.client_tick, flush=True)
 
 
-def log_file(name: str) -> Path:
-    return MOD / "run" / f"bridge{name}" / "logs" / "latest.log"
-
-
-def read_log(name: str) -> str:
-    path = log_file(name)
-    return path.read_text(errors="replace") if path.exists() else ""
-
-
-def wait_for_log(name: str, text: str, seconds: float) -> None:
-    deadline = time.monotonic() + seconds
-    while text not in read_log(name):
-        if time.monotonic() > deadline:
-            raise SystemExit(f"game {name} never logged {text!r}")
-        time.sleep(0.5)
-
-
-def stop_game(name: str) -> None:
-    pid_file = MOD / "run" / f"bridge{name}" / "sensorai.pid"
-    if pid_file.exists():
-        try:
-            os.kill(int(pid_file.read_text()), signal.SIGTERM)
-        except OSError:
-            pass  # already gone
-        pid_file.unlink()
-
-
 def main(steps: int) -> int:
-    # If something hangs, show where. A normal run takes well under this per 10,000 steps.
+    # If something hangs, show where.
     faulthandler.dump_traceback_later(90 + steps / 25)
-    for name in GAMES:
-        (MOD / "run" / f"bridge{name}" / "sensorai.pid").unlink(missing_ok=True)
-        log_file(name).unlink(missing_ok=True)  # an old log would look like a loaded world
-    gradle = str(MOD / ("gradlew.bat" if os.name == "nt" else "gradlew"))
-    log_path = MOD / "build" / "sprint2-games.log"
-    log_path.parent.mkdir(exist_ok=True)
     results = {}
+    progress("building")
+    export_launch()
+    flat = {"testWorld": 12345, "blankVision": True}
+    only_b = {"testPause": True, "timeoutSeconds": SILENCE_LIMIT}
     progress("starting two games")
-    with log_path.open("w") as log:
-        command = [gradle, "runBridgeA", "runBridgeB", "--continue", "--console=plain"]
-        # Without its own stdin, Gradle would read ours and block other programs that share it.
-        games = subprocess.Popen(
-            command, cwd=MOD, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT
-        )
-        try:
+    with Game("budgetA", 5561, flat) as game_a:
+        with Game("budgetB", 5562, flat | only_b) as game_b:
             # B pauses itself before its agent connects, as a game that loses focus would.
-            wait_for_log("A", "joined the game", 180)
-            wait_for_log("B", "Saving and pausing game", 60)
-            with Bridge(GAMES["A"], reply_timeout=REPLY_TIMEOUT) as a:
-                with Bridge(GAMES["B"], reply_timeout=REPLY_TIMEOUT) as b:
-                    progress("repeatability; game B was paused")
-                    results["4 Repeatability"] = check_repeatability(a, b)
-                    progress("silent agent")
-                    results["- Silent agent"] = check_silence(b)
-                stop_game("B")
-                progress(f"long run, {steps} steps")
-                results |= check_long_run(a, steps)
-            progress("recovery")
-            results["3 Recovery"] = check_recovery(GAMES["A"])
-        finally:
-            progress("closing the games")
-            for name in GAMES:
-                stop_game(name)
-            games.wait(timeout=60)
-    for name, (ok, detail) in sorted(results.items()):
-        print(f"{'PASS' if ok else 'MISS'}  {name}: {detail}")
-    return 0 if all(ok for ok, _ in results.values()) else 1
+            game_a.wait_for_log("joined the game")
+            game_b.wait_for_log("Saving and pausing game")
+            with game_a.connect(REPLY_TIMEOUT) as a, game_b.connect(REPLY_TIMEOUT) as b:
+                progress("repeatability; game B was paused")
+                results["4 Repeatability"] = check_repeatability(a, b)
+                progress("silent agent")
+                results["- Silent agent"] = check_silence(b, game_b)
+        with game_a.connect(REPLY_TIMEOUT) as a:
+            progress(f"long run, {steps} steps")
+            results |= check_long_run(a, steps)
+        progress("recovery")
+        results["3 Recovery"] = check_recovery(game_a.port)
+    return report(results)
 
 
 if __name__ == "__main__":
