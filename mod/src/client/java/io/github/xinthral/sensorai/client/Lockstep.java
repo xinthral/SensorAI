@@ -81,6 +81,11 @@ public final class Lockstep {
 		return gate != null;
 	}
 
+	/** Whether an inventory screen is open for the agent, so a person's mouse and keys must stay out. */
+	public static boolean controlsScreen() {
+		return gate != null && Cursor.canUse(Minecraft.getInstance().gui.screen());
+	}
+
 	/** The gate for this server, or null when it should run normally. */
 	static TurnGate gateFor(Object server) {
 		TurnGate g = gate;
@@ -248,6 +253,7 @@ public final class Lockstep {
 			return; // the step already ended early
 		}
 		drawing.pace();
+		ScreenCheck.outdated();
 		boolean resetting = request.message().hasReset();
 		if (resetting) {
 			if (!prepareReset(mc)) {
@@ -329,11 +335,13 @@ public final class Lockstep {
 	private void finish(Minecraft mc, boolean resetting) {
 		long finished = System.nanoTime();
 		if (resetting) {
+			ScreenCheck.report();
 			gate.server.submit(() -> reset.finish(serverPlayer())).join();
 			EventLog.start(serverTickBase);
 			taskId = request.message().getReset().getTaskId();
 		}
 		updateLight(mc);
+		Cursor.follow(mc);
 		Observation observation = Sensors.observe(mc, taskId, advancements.unlocked(serverPlayer()));
 		long sensed = System.nanoTime();
 		Telemetry telemetry = telemetry(mc);

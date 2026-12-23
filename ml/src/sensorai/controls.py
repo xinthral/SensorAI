@@ -7,6 +7,10 @@ from sensorai.v0 import sensorai_pb2 as pb
 # Degrees per decision; the same choices for left/right and up/down.
 TURNS = (-45, -20, -8, -3, -1, 0, 1, 3, 8, 20, 45)
 STRAIGHT = TURNS.index(0)
+# The same choices move the cursor while an inventory screen is open. In slots per decision.
+CURSOR_STEPS = (-6, -3, -1, -1 / 3, -1 / 9, 0, 1 / 9, 1 / 3, 1, 3, 6)
+# What works in an inventory screen. Sneak is shift, attack and use are the mouse buttons.
+IN_SCREEN = ("sneak", "attack", "use", "inventory", "mouse_x", "mouse_y")
 
 # Name and number of choices. Choice 0 does nothing, except for the turns, where STRAIGHT does.
 GROUPS = {
@@ -33,6 +37,16 @@ def nearest_turn(degrees: float) -> int:
     return min(TURNS, key=lambda turn: abs(turn - degrees))
 
 
+def nearest_step(slots: float) -> int:
+    """The number of the choice that moves the cursor closest to this far."""
+    return min(range(len(CURSOR_STEPS)), key=lambda i: abs(CURSOR_STEPS[i] - slots))
+
+
+def uses_cursor(observation: pb.Observation) -> bool:
+    """Whether an inventory screen is open, so the mouse moves a cursor and not the camera."""
+    return bool(observation.gui.slots.count)
+
+
 def choices(**wanted: int) -> np.ndarray:
     """An action from choice numbers, with everything else left alone. Turns are in degrees."""
     action = NOTHING.copy()
@@ -42,12 +56,20 @@ def choices(**wanted: int) -> np.ndarray:
     return action
 
 
-def to_message(action: np.ndarray) -> pb.Action:
+def point(right: float, down: float, **wanted: int) -> np.ndarray:
+    """Like `choices`, for an open screen: moves the cursor about this many slots."""
+    action = choices(**wanted)
+    action[-2:] = nearest_step(right), nearest_step(down)
+    return action
+
+
+def to_message(action: np.ndarray, cursor: bool = False) -> pb.Action:
+    """`cursor` is what `uses_cursor` says about the latest observation."""
     if len(action) != len(GROUPS) or (action < 0).any() or (action >= SIZES).any():
         raise ValueError(f"not a valid action: {action}")
     values = {name: int(choice) for name, choice in zip(GROUPS, action, strict=True)}
     for name in ("mouse_x", "mouse_y"):
-        values[name] = TURNS[values[name]]
+        values[name] = (CURSOR_STEPS if cursor else TURNS)[values[name]]
     for name in ("jump", "sneak", "sprint", "attack", "use", "drop", "inventory"):
         values[name] = bool(values[name])
     return pb.Action(**values)
@@ -60,7 +82,8 @@ def allowed(observation: pb.Observation, disabled: tuple[str, ...] = ()) -> np.n
     held = observation.inventory.selected_hotbar
     blocked = set(disabled)
     if observation.gui.screen_type:
-        blocked |= set(GROUPS) - {"inventory"}  # until screens can be used (WBS 3.5)
+        usable = IN_SCREEN if uses_cursor(observation) else ("inventory",)
+        blocked |= set(GROUPS) - set(usable)
     elif slots.count and slots.count[held] == 0:
         blocked.add("drop")
     for index, (name, size) in enumerate(GROUPS.items()):

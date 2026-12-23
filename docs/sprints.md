@@ -24,8 +24,8 @@ Budgets are proposals until that sprint's Q&A confirms them.
 | S5 ML environment | 3.6, 4.1–4.4, 5.1 | Config format? How are tasks defined? | Every exploit test passes; no event or telemetry field in the observation; random baseline recorded for C0 and C1 |
 | S6 Trainer | 5.2–5.5 | Network size? Memory length? Which reference environment? | PPO solves both practice tests on 3 of 3 seeds; ≤ 2^22 parameters and ≤ 8 GB GPU memory; ≥ 100 decisions/s including learning; 30-minute trial in the real game |
 | S7 First win | 2.5, 6.1, **G2** | When to switch to natural terrain? | C1 gate in 3 of 3 runs within 5M decisions each, C0 still ≥ 90%; scores on natural terrain and times to a log recorded; 20 new worlds in a row |
-| S8 GUI control | 3.3, 3.5, 3.8 | Cursor speed? How are slots represented? | A scripted agent crafts a table using only the action space; recorded play replays correctly; still ≥ 100 decisions/s |
-| S9 Crafting | 6.2, **G3**, 6.3 if needed | Starting inventories? When do we switch to demos? | C2–C4 gates within 20M decisions |
+| S8 GUI control | 3.3, 3.5 | Cursor speed? How are slots represented? | A scripted agent turns logs into a wooden pickaxe in ≥ 95% of 100 starts, using only the action space; reported slots and cursor match the real screen; one training run still passes C0 and C1 |
+| S9 Crafting | 6.2, **G3**; 3.8 and 6.3 if needed | Starting inventories? When do we switch to demos? | C2–C4 gates within 20M decisions |
 | S10 Iron | 6.4, **G4** | How to chain lessons? How to stage night survival? | C5–C7 gates within 50M decisions; earlier stages stay within 10 points of their gates |
 | S11 Full game | 6.5 | Episode length? Which seeds are held out? | Median advancements per life beats the S10 agent on held-out seeds |
 
@@ -261,7 +261,7 @@ Measured with `sprint5-budget.ps1` and `check-ml.ps1`. The Sprint 2 and Sprint 4
 
 - One round in the 1-hour run took 9.3 seconds instead of the usual fraction of a second. The cause is unknown; it stayed well within the 5-minute limit.
 - The scripted agent only just reaches C0's 90% gate. If training stalls just below it, check whether some of those lessons are harder than intended.
-- Crafting and smelting events haven't been seen in a real game yet, since screens can't be used until S8.
+- Crafting events were first seen in a real game in S8. Smelting events haven't been yet; they need the furnace (S10).
 - Rewards, hints and time limits are first guesses. Nothing has been trained with them.
 
 ### S6 Trainer
@@ -380,3 +380,40 @@ Measured with `sprint7-budget.ps1`; the scores are in `ml/wild_scores.json`.
 - "Reliably chops a tree" holds for the flat practice area with oaks. Natural terrain needs its own lesson.
 - The 100 natural starts come from only 5 worlds, because 20 lives share each one. Per world, a trained agent succeeded on 0 to 12 of the 20 starts, so another set of worlds could give quite different scores.
 - Why the agents fail or die in the wild hasn't been looked into.
+
+### S8 GUI control
+
+**Status:** built 2026-12-23. Lines 1 and 2 pass; line 3 waits for the go-ahead.
+
+**Decisions**
+
+| Question | Answer | Why |
+|---|---|---|
+| Cursor movement | 11 choices per direction, as for turning the camera, measured in slots: none, a nudge, a third of a slot, 1, 3 or 6 slots each way | Most slots are 2–3 decisions away, and the controls stay the same size |
+| Seeing slots | A list. Each slot gives its item, count, wear and distance from the cursor, and the same small network part reads every slot | Works for any screen, and fits within the 2^22 parameter limit |
+| Recipe book | Not used for now; the agent places items in the grid itself. It is a fallback if Sprint 9 gets stuck | Less to build and see. People use the book too, so it would still be fair |
+| Recording human play (3.8) | Only if crafting stalls in Sprint 9 | The first lessons were learned without demos |
+| Screens | Inventory and crafting table. Furnace and chest follow in Sprint 10 | All that C2 to C4 need |
+
+**Budget agreed**
+
+| # | Metric | Limit | How it is measured | Result |
+|---|---|---|---|---|
+| 1 | Crafting | ≥ 95% of 100 different starts | A scripted player starts with logs, makes planks, sticks and a table, places and opens it, and crafts a wooden pickaxe. It uses only the agent's controls and senses | **Pass:** 100 of 100; median 42 decisions, fastest 41 |
+| 2 | Only what a person sees | Slots, items and cursor match the real screen in every check; nothing is reported while no screen is open | Compared with the game's own screen during the crafting test | **Pass:** 0 wrong in 6,355 pictures with 31,240 items, and nothing reported in 2,941 moments without a screen |
+| 3 | First lessons still learnable | One training run passes C0 and C1 | From nothing, with the changed senses. The owner gives the go-ahead first | Not run yet |
+
+Speed with screens open, and reaching any slot within 4 decisions, were offered as budget lines and not chosen. Both are still reported:
+
+- **Speed:** 246 decisions/s from 4 games, resets included, with a screen open 88% of the time.
+- **Reaching a slot:** 3 decisions at most and 2 in the median, from the middle of the screen or from any other slot.
+
+Measured with `sprint8-budget.ps1 craft`. The comparison also covers a player who clicks at random. Four reporting errors put in on purpose were all caught.
+
+**Found along the way:** the first full test scored 98%. In the two failed starts, a short oak two blocks away diagonally had a leaf at head height over the player. That made the player crawl, and from there every block placed in front would have landed on the player. Lesson areas now keep trees further from the start. This changes a few of the C0 and C1 starts, so scores from before and after aren't on exactly the same 100 starts.
+
+**Limits to remember**
+
+- The script shows that crafting is possible with these controls, not that the agent can learn it. That is Sprint 9.
+- Sprint 7's trained agents don't load in the new network, which has an extra part for screens.
+- Only the inventory and the crafting table were tested. Furnaces and chests follow in Sprint 10.

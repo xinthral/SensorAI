@@ -77,7 +77,9 @@ Press **F8** to show one dot per vision ray, coloured by what it met. A smaller 
 
 A reset replies with the first observation only when nearby chunks are loaded and any open screen is closed.
 
-A lesson area is a square of grass inside a fence, with natural oaks at random spots. The reset's seed decides the spots and the start direction. Building one replaces everything there, so the mod refuses it outside flat worlds. Without a lesson area, a soft reset leaves the world's blocks, animals and time as they are, and only removes loose items and experience.
+A lesson area is a square of grass inside a fence, with natural oaks at random spots. The reset's seed decides the spots and the start direction. Building one replaces everything there, so the mod refuses it outside flat worlds. No tree stands within two blocks of the start: its leaves could hang at head height and make the player crawl. Without a lesson area, a soft reset leaves the world's blocks, animals and time as they are, and only removes loose items and experience.
+
+**Starting items:** a reset can ask for items, one stack of each. The seed picks their slots, so the agent can't learn a slot by heart. Otherwise the inventory starts empty.
 
 **In natural worlds**, a reset can ask for a natural start: a clear morning on dry ground, at a spot the seed picks around the world's spawn, with a tree nearby if wanted. Every 20 seeds share a world, so most lives only move to a new spot. Digging from earlier lives stays.
 
@@ -101,6 +103,7 @@ The player can't be hurt until the first observation is sent. Otherwise a mob wa
 | `sensorai.simulationDistance` | 6 chunks |
 | `sensorai.watch` | `OFF`; also `FAST` or `REAL_TIME` |
 | `sensorai.overlay` | `false`; `true` starts with the overlay shown |
+| `sensorai.checkScreens` | `false`; `true` compares the reported slots with the drawn ones and logs the totals. For tests only |
 
 ## Running several games
 
@@ -127,7 +130,7 @@ Without a test-world setting, the game waits at the title screen until someone o
 | `controls` | The agent's choices, which of them are allowed now, and the message to the mod |
 | `rewards` | Turns events and telemetry into rewards, split by reason |
 | `curriculum` | Picks each episode's lesson and seed, fades hints, moves on after a passed test |
-| `agents`, `evaluation` | Random and scripted agents, and scoring on held-out seeds |
+| `agents`, `evaluation` | Random agents, a scripted tree chopper and a scripted crafter, and scoring on held-out seeds |
 | `fake` | A tiny stand-in for the game, so all of this can be tested without Minecraft |
 
 - **Not for the policy:** `info` holds events, telemetry and, at the end, the episode summary. Only its `action_mask` may be used to choose actions.
@@ -143,12 +146,13 @@ Without a test-world setting, the game waits at the title screen until someone o
 | `training` | The full loop: playing, learning, separate tests, logs and checkpoints |
 | `train`, `watch` | The commands for training in real games and for watching a saved agent |
 
+- **Open screens:** one small network part reads every slot, so it works for screens with any number of them. Its output is zero while no inventory screen is open.
 - **Memory** is trained on stretches of 215 decisions (43 seconds) and cleared at the start of every episode.
 - **Randomness:** the agent draws its choices at random, in tests too. In tests and when watching, each episode's draws come from its seed.
 - **The games wait** while the agent learns.
 - **Run folder:** `ml/runs/<name>/` holds the config, TensorBoard logs, one line per episode in `episodes.jsonl`, and the checkpoints: the last 5, the best, and one per separate test. It is not in git.
 - **Continuing:** a restarted run gets back its network, optimizer, curriculum and random numbers. The episodes under way are lost and new ones start.
-- **Compatibility:** a checkpoint only loads in a game with the same blocks, items, effects and screens.
+- **Compatibility:** a checkpoint only loads in a game with the same blocks, items, effects and screens, and in the same network. Sprint 7's agents don't load since Sprint 8 added the screens.
 
 ## Logged data
 

@@ -48,3 +48,10 @@ def test_lives_share_natural_worlds():
     worlds = [lesson.world_of(seed) for seed in range(1_000_000, 1_000_100)]
     assert len(set(worlds)) == 5 and worlds == sorted(worlds)
     assert lessons.load("c1_chop_tree").world_of(7) is None
+
+
+def test_a_lesson_can_start_with_items():
+    request = lessons.load("craft_pickaxe").reset_request(1)
+    assert {x.item: x.count for x in request.items}["minecraft:oak_log"] == 4
+    with pytest.raises(ValueError, match="1 to 64"):
+        lessons.parse("test", VALID + '[items]\n"minecraft:dirt" = 65\n')

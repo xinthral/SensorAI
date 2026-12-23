@@ -17,7 +17,14 @@ Everything here must be something a player could perceive on screen.
 
 **Excluded:** coordinates, world seed, hidden blocks, off-screen entities. Sound may be added later.
 
-**Not built yet:** in the GUI group, only the open screen type is filled in (WBS 3.3).
+### Screens
+
+While an inventory screen is open, the agent sees what a player does on it:
+
+- **Slots:** item, count, durability and position of every slot shown. Positions are measured in slots from the middle of the screen, so they mean the same in a window of any size.
+- **Cursor:** its position, the slot under it and the stack it carries. It starts in the middle whenever a screen opens.
+- **For the policy**, each slot also gets its distance from the cursor. Up to 90 slots fit, enough for a large chest.
+- **Other screens**, such as the death screen, only report their type.
 
 ### Vision
 
@@ -46,12 +53,14 @@ One choice per group, per decision.
 | Inventory key | off, on |
 | Mouse X, mouse Y | 11 each: 0, ±1, ±3, ±8, ±20, ±45 degrees |
 
-- **Mouse:** turns the camera in the world and moves the cursor in a GUI.
+- **Mouse:** turns the camera in the world and moves the cursor in a GUI, where the choices are 0, ±1/9, ±1/3, ±1, ±3 and ±6 slots. The cursor moves first, then clicks.
 - **Sneak:** acts as shift in a GUI, for shift-clicking.
 - **Holding:** attack, use and movement stay held for the whole step. Choosing attack again keeps holding it, which mining requires.
 - **Clicking:** in a GUI, each attack or use choice is one full press and release.
 - **Single press:** drop, hotbar and inventory fire once per step.
-- **Open screens:** the inventory key also closes any screen. Other inputs do nothing while one is open, until GUI control arrives (WBS 3.5).
+- **Open screens:** the inventory key also closes any screen. In inventory screens, the mouse, attack, use and sneak work too. In any other screen, nothing else does. An input meant for a screen never reaches the world, even if the screen closes.
+- **Dropping items:** the cursor can leave the inventory's picture by 1.5 slots. Clicking there drops the carried stack, as in the normal game.
+- **Recipe book:** its button can't be clicked. The agent places items in the grid itself.
 - **Masking:** choices with no effect are masked, such as movement in a GUI. The pause menu and chat are unreachable.
 
 ## Events: for rewards and metrics only
@@ -62,7 +71,7 @@ Each event carries its tick number. Only the agent's own actions count, not thos
 |---|---|
 | Block broken, block placed | Block type |
 | Item picked up, crafted, smelted | Item, count |
-| Item moved in GUI | Item, source slot, destination slot. Not sent yet; comes with GUI control (WBS 3.5) |
+| Item moved in GUI | Item, source slot, destination slot, numbered as the open screen numbers them |
 | Damage taken | Health actually lost, source (including starvation) |
 | Food eaten | Item. Cake is not reported, since it is eaten as a block |
 | Entity killed | Entity type |

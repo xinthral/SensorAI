@@ -6,11 +6,12 @@ Only `pb.Observation` comes in here, never events or telemetry, so nothing hidde
 import numpy as np
 from gymnasium import spaces
 
-from sensorai.arrays import unpack_slots, unpack_vision
+from sensorai.arrays import FLOAT32, unpack_slots, unpack_vision
 from sensorai.v0 import sensorai_pb2 as pb
 
 ROWS, COLUMNS = 18, 32
 SLOTS = 41
+SCREEN_SLOTS = 90  # a large chest and the inventory below it
 MAX_DISTANCE = 128.0
 MAX_ADVANCEMENTS = 256
 MAX_EFFECTS = 64
@@ -23,6 +24,13 @@ BODY = (
     *("in_reach", "break_progress"),
     *("sky_visible", "time_sin", "time_cos"),
 )
+# What is known about each slot of an open screen. Distances and positions are in slots, to the
+# right and down: from the cursor, and from the middle of the screen.
+SLOT_FACTS = (
+    *("shown", "count", "durability", "hovered"),
+    *("from_cursor_x", "from_cursor_y", "x", "y"),
+)
+CURSOR = ("x", "y", "carried_count", "carried_durability")
 
 
 def space() -> spaces.Dict:
@@ -45,6 +53,11 @@ def space() -> spaces.Dict:
             "item": numbers(2, SLOTS),  # count / 64, durability
             "selected_slot": spaces.Box(0, 8, (1,), np.int32),
             "screen": types(1),
+            # All zero while no inventory screen is open.
+            "slot_type": types(SCREEN_SLOTS),
+            "slot": numbers(len(SLOT_FACTS), SCREEN_SLOTS, low=-np.inf),
+            "carried_type": types(1),
+            "cursor": numbers(len(CURSOR), low=-np.inf),
             "task": types(1),
             "advancements": spaces.Box(0, 1, (MAX_ADVANCEMENTS,), np.float32),
         }
@@ -74,8 +87,41 @@ def encode(observation: pb.Observation) -> dict[str, np.ndarray]:
         "item": np.stack([slots.count / 64, slots.durability]).astype(np.float32),
         "selected_slot": _one(observation.inventory.selected_hotbar),
         "screen": _one(observation.gui.screen_type),
+        **_screen(observation.gui),
         "task": _one(context.task_id),
         "advancements": advancements,
+    }
+
+
+def _screen(gui: pb.Gui) -> dict[str, np.ndarray]:
+    types = np.zeros(SCREEN_SLOTS, np.int32)
+    facts = np.zeros((len(SLOT_FACTS), SCREEN_SLOTS), np.float32)
+    carried_type, cursor = 0, np.zeros(len(CURSOR), np.float32)
+    slots = unpack_slots(gui.slots)
+    if count := min(len(slots.count), SCREEN_SLOTS):
+        x = np.frombuffer(gui.slot_x, FLOAT32)
+        y = np.frombuffer(gui.slot_y, FLOAT32)
+        types[:count] = slots.item_id[:count]
+        facts[:, :count] = np.stack(
+            [
+                np.ones_like(x),
+                slots.count / 64,
+                slots.durability,
+                np.arange(len(x)) == (gui.hovered_slot if gui.HasField("hovered_slot") else -1),
+                x - gui.cursor_x,
+                y - gui.cursor_y,
+                x,
+                y,
+            ]
+        )[:, :count]
+        carried = unpack_slots(gui.carried)
+        carried_type = int(carried.item_id[0])
+        cursor[:] = gui.cursor_x, gui.cursor_y, carried.count[0] / 64, carried.durability[0]
+    return {
+        "slot_type": types,
+        "slot": facts,
+        "carried_type": _one(carried_type),
+        "cursor": cursor,
     }
 
 
