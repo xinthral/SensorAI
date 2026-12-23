@@ -17,7 +17,7 @@ option java_multiple_files = true;
 
 enum SchemaVersion {
   SCHEMA_VERSION_UNKNOWN = 0;
-  SCHEMA_VERSION_CURRENT = 2;
+  SCHEMA_VERSION_CURRENT = 3;
 }
 
 // ---- Envelopes ----
@@ -53,11 +53,22 @@ message HelloReply {
   uint32 schema_version = 1;
   string mod_version = 2;
   string minecraft_version = 3;
-  repeated string vision_types = 4;  // blocks and entities
+  // Blocks by ID, entities as "entity:" plus their ID. Entry 1 is "sensorai:dark".
+  repeated string vision_types = 4;
   repeated string item_types = 5;
   repeated string effect_types = 6;
   repeated string screen_types = 7;
-  repeated string advancements = 8;
+  reserved 8;
+  // Where rays cross a screen one unit in front of the eye: columns to the right,
+  // rows upwards. The angle is atan(value).
+  repeated float vision_columns = 9;
+  repeated float vision_rows = 10;
+}
+
+// Flat, fenced grass with trees at random spots. Needs a flat world.
+message LessonArea {
+  uint32 size = 1;   // blocks per side, inside the fence
+  uint32 trees = 2;
 }
 
 message ResetRequest {
@@ -67,13 +78,15 @@ message ResetRequest {
     KIND_HARD = 2;
   }
   Kind kind = 1;
-  int64 seed = 2;
+  int64 seed = 2;  // soft: tree positions and start direction
   uint32 task_id = 3;
+  LessonArea area = 4;  // soft: rebuilt from scratch; unset leaves the world as it is
 }
 
 message ResetReply {
   Observation observation = 1;
   Telemetry telemetry = 2;
+  repeated string advancements = 3;  // a type table; needs a world, so it can't be in HelloReply
 }
 
 // Only `observation` may reach the policy.
@@ -84,6 +97,7 @@ message StepReply {
   bool dead = 4;
   uint64 queue_nanos = 5;  // waiting for the previous frame to finish drawing
   uint64 game_nanos = 6;   // running this step's ticks
+  uint64 sense_nanos = 7;  // gathering the observation
 }
 
 // ---- Observation: what a player could perceive ----
@@ -100,9 +114,12 @@ message Observation {
 message Vision {
   uint32 width = 1;
   uint32 height = 2;
-  bytes type_id = 3;   // uint16 per ray
-  bytes distance = 4;  // float32 per ray, in blocks
+  bytes type_id = 3;   // uint16 per ray: the first surface
+  bytes distance = 4;  // float32 per ray, in blocks; 0 for nothing and for darkness
   bytes light = 5;     // uint8 per ray, 0-15
+  // The first solid thing behind a see-through surface; 0 if there is none.
+  bytes back_type_id = 6;   // uint16 per ray
+  bytes back_distance = 7;  // float32 per ray
 }
 
 message Crosshair {

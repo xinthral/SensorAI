@@ -65,9 +65,9 @@ final class SampleMessage {
 		ByteBuffer buffer = ByteBuffer.allocate(length * 4).order(ByteOrder.LITTLE_ENDIAN);
 		for (int i = 0; i < length; i++) {
 			switch (field) {
-				case "type_id", "item_id" -> buffer.putShort((short) (65535 - i));
+				case "type_id", "back_type_id", "item_id" -> buffer.putShort((short) (65535 - i));
 				case "light", "count" -> buffer.put((byte) (255 - i % 16));
-				case "distance", "durability", "slot_x", "slot_y" -> buffer.putFloat(i + 0.1f);
+				case "distance", "back_distance", "durability", "slot_x", "slot_y" -> buffer.putFloat(i + 0.1f);
 				default -> throw new IllegalStateException("No array type for " + field);
 			}
 		}

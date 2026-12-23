@@ -3,17 +3,22 @@ package io.github.xinthral.sensorai.client;
 import io.github.xinthral.sensorai.Bridge;
 import io.github.xinthral.sensorai.SensorAI;
 import io.github.xinthral.sensorai.client.mixin.BlockableEventLoopInvoker;
+import io.github.xinthral.sensorai.client.mixin.ClientLevelAccessor;
 import io.github.xinthral.sensorai.client.mixin.MinecraftAccessor;
-import io.github.xinthral.sensorai.proto.Action;
 import io.github.xinthral.sensorai.proto.ModMessage;
 import io.github.xinthral.sensorai.proto.Observation;
 import io.github.xinthral.sensorai.proto.ResetReply;
 import io.github.xinthral.sensorai.proto.StepReply;
 import io.github.xinthral.sensorai.proto.Telemetry;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
 import java.util.concurrent.locks.LockSupport;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.OptionInstance;
 import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.network.Connection;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 
@@ -25,11 +30,11 @@ import net.minecraft.world.level.ChunkPos;
  */
 public final class Lockstep {
 	private static final int TICKS_PER_STEP = Math.clamp(Integer.getInteger("sensorai.ticksPerStep", 4), 1, 10);
-	private static final long TIMEOUT_NANOS = Integer.getInteger("sensorai.timeoutSeconds", 30) * 1_000_000_000L;
+	private static final long TIMEOUT_NANOS = Integer.getInteger("sensorai.timeoutSeconds", 300) * 1_000_000_000L;
 	/** How long to wait for a request before drawing another frame, so the window stays responsive. */
 	private static final long POLL_MILLIS = 50;
 	/** The furthest the agent can ever see, in chunks. */
-	private static final int VIEW_DISTANCE = Integer.getInteger("sensorai.viewDistance", 8);
+	static final int VIEW_DISTANCE = Integer.getInteger("sensorai.viewDistance", 8);
 	private static final int SIMULATION_DISTANCE = Integer.getInteger("sensorai.simulationDistance", 6);
 	/**
 	 * A reset respawns the player if needed, moves them to spawn, waits until the terrain there has
@@ -49,9 +54,9 @@ public final class Lockstep {
 	private long lastReplyNanos;
 	private long clientTickBase;
 	private long serverTickBase;
-	private boolean savedVsync;
-	private int savedViewDistance;
-	private int savedSimulationDistance;
+	private final List<Runnable> savedOptions = new ArrayList<>();
+	private final Advancements advancements = new Advancements();
+	private int taskId;
 
 	// The request being carried out.
 	private Bridge.Request request;
@@ -59,6 +64,7 @@ public final class Lockstep {
 	private int ticksDone;
 	private int ticksWanted;
 	private boolean restored;
+	private EpisodeReset reset;
 
 	Lockstep(Bridge bridge) {
 		this.bridge = bridge;
@@ -127,6 +133,13 @@ public final class Lockstep {
 	private int begin(Minecraft mc, Bridge.Request next) {
 		switch (next.message().getBodyCase()) {
 			case RESET -> {
+				ServerLevel overworld = gate.server.overworld();
+				String problem = EpisodeReset.problem(overworld, next.message().getReset());
+				if (problem != null) {
+					next.client().sendError(problem);
+					return 0;
+				}
+				reset = new EpisodeReset(overworld, next.message().getReset());
 				mc.gui.setScreen(null);
 				AgentInput.release(mc);
 				ticksWanted = Integer.MAX_VALUE; // set once the player is restored
@@ -137,7 +150,7 @@ public final class Lockstep {
 					next.client().sendError("Reset before stepping");
 					return 0;
 				}
-				AgentInput.turn(mc, next.message().getStep());
+				AgentInput.begin(mc, next.message().getStep());
 				ticksWanted = TICKS_PER_STEP;
 			}
 			default -> {
@@ -166,9 +179,18 @@ public final class Lockstep {
 			return true;
 		}
 		if (mc.level != null) {
-			mc.level.update(); // lighting, normally updated while drawing
+			updateLight(mc);
 		}
 		return false;
+	}
+
+	/** Normally done while drawing, a few chunks per frame. Sensing needs all of it. */
+	private static void updateLight(Minecraft mc) {
+		Deque<Runnable> updates = ((ClientLevelAccessor) mc.level).sensorai$lightUpdateQueue();
+		for (Runnable update = updates.poll(); update != null; update = updates.poll()) {
+			update.run();
+		}
+		mc.level.getChunkSource().getLightEngine().runLightUpdates();
 	}
 
 	/** Runs one client tick and, in lockstep, the server tick that follows it. */
@@ -187,7 +209,7 @@ public final class Lockstep {
 				return;
 			}
 		} else {
-			AgentInput.hold(mc, request.message().getStep());
+			AgentInput.hold(mc, ticksDone == 0);
 		}
 
 		Connection client = mc.getConnection().getConnection();
@@ -214,10 +236,11 @@ public final class Lockstep {
 			mc.player.respawn();
 			mc.gui.setScreen(null);
 		} else if (ticksDone == RESET_MOVE_AT_TICK) {
-			restorePlayer();
+			gate.server.submit(reset::restoreWorld).join();
+			restorePlayer(mc);
 		} else if (ticksDone > RESET_MOVE_AT_TICK && !restored) {
 			if (terrainArrived(mc)) {
-				restorePlayer();
+				restorePlayer(mc);
 				restored = true;
 				ticksWanted = ticksDone + RESET_SETTLE_TICKS;
 			} else if (System.nanoTime() - startedNanos > TERRAIN_TIMEOUT_NANOS) {
@@ -231,8 +254,9 @@ public final class Lockstep {
 		return true;
 	}
 
-	private void restorePlayer() {
-		gate.server.submit(() -> EpisodeReset.restore(serverPlayer())).join();
+	private void restorePlayer(Minecraft mc) {
+		gate.server.submit(() -> reset.restorePlayer(serverPlayer())).join();
+		mc.player.getInventory().setSelectedSlot(0);
 	}
 
 	private static boolean terrainArrived(Minecraft mc) {
@@ -249,12 +273,19 @@ public final class Lockstep {
 
 	private void finish(Minecraft mc, boolean resetting) {
 		long finished = System.nanoTime();
-		Observation observation = Sensors.observe(mc);
+		if (resetting) {
+			gate.server.submit(() -> reset.finish(serverPlayer())).join();
+			taskId = request.message().getReset().getTaskId();
+		}
+		updateLight(mc);
+		Observation observation = Sensors.observe(mc, taskId, advancements.unlocked(serverPlayer()));
+		long sensed = System.nanoTime();
 		Telemetry telemetry = telemetry(mc);
 		ModMessage.Builder reply = ModMessage.newBuilder();
 		if (resetting) {
 			episodeClient = request.client();
-			reply.setReset(ResetReply.newBuilder().setObservation(observation).setTelemetry(telemetry));
+			reply.setReset(ResetReply.newBuilder().setObservation(observation).setTelemetry(telemetry)
+					.addAllAdvancements(advancements.table(gate.server)));
 		} else {
 			boolean dead = mc.player.isDeadOrDying();
 			reply.setStep(StepReply.newBuilder()
@@ -262,7 +293,8 @@ public final class Lockstep {
 					.setTelemetry(telemetry)
 					.setDead(dead)
 					.setQueueNanos(startedNanos - request.receivedNanos())
-					.setGameNanos(finished - startedNanos));
+					.setGameNanos(finished - startedNanos)
+					.setSenseNanos(sensed - finished));
 			if (dead) {
 				endEpisode();
 			}
@@ -296,6 +328,12 @@ public final class Lockstep {
 		AgentInput.release(Minecraft.getInstance());
 	}
 
+	private <T> void override(OptionInstance<T> option, T value) {
+		T saved = option.get();
+		savedOptions.add(() -> option.set(saved));
+		option.set(value);
+	}
+
 	/** True if lockstep was just switched on; ticking then starts with the next frame. */
 	private boolean updateGate(Minecraft mc) {
 		if (gate != null) {
@@ -304,9 +342,8 @@ public final class Lockstep {
 				gate = null;
 				request = null;
 				endEpisode();
-				mc.options.enableVsync().set(savedVsync);
-				mc.options.renderDistance().set(savedViewDistance);
-				mc.options.simulationDistance().set(savedSimulationDistance);
+				savedOptions.forEach(Runnable::run);
+				savedOptions.clear();
 				mc.updateTitle();
 				SensorAI.LOGGER.info("Lockstep off");
 			}
@@ -319,12 +356,13 @@ public final class Lockstep {
 		}
 		// If the game was paused, this frame's end clears the pause. The server skips ticks until then.
 		mc.gui.setScreen(null);
-		savedVsync = mc.options.enableVsync().get();
-		mc.options.enableVsync().set(false);
-		savedViewDistance = mc.options.renderDistance().get();
-		savedSimulationDistance = mc.options.simulationDistance().get();
-		mc.options.renderDistance().set(VIEW_DISTANCE);
-		mc.options.simulationDistance().set(SIMULATION_DISTANCE);
+		override(mc.options.enableVsync(), false);
+		override(mc.options.renderDistance(), VIEW_DISTANCE);
+		override(mc.options.simulationDistance(), SIMULATION_DISTANCE);
+		// What a person watching sees should match what the agent sees.
+		override(mc.options.fov(), Vision.FIELD_OF_VIEW);
+		override(mc.options.fovEffectScale(), 0.0);
+		override(mc.options.bobView(), false);
 		drawing.updateTitle(mc);
 		TurnGate opened = new TurnGate(mc.getSingleplayerServer());
 		gate = opened;

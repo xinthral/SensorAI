@@ -23,6 +23,7 @@ public final class SensorAIClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		SensorAI.LOGGER.info("SensorAI loaded (schema version {})", SensorAI.SCHEMA_VERSION);
 		TestWorld.register();
+		Overlay.register();
 		try {
 			lockstep = new Lockstep(new Bridge(PORT, SensorAIClient::hello));
 			// Lets scripts stop exactly this game.
@@ -37,10 +38,20 @@ public final class SensorAIClient implements ClientModInitializer {
 	private static HelloReply hello() {
 		String modVersion = FabricLoader.getInstance().getModContainer(SensorAI.MOD_ID).orElseThrow()
 				.getMetadata().getVersion().getFriendlyString();
-		return HelloReply.newBuilder()
+		HelloReply.Builder reply = HelloReply.newBuilder()
 				.setSchemaVersion(SensorAI.SCHEMA_VERSION)
 				.setModVersion(modVersion)
 				.setMinecraftVersion(SharedConstants.getCurrentVersion().name())
-				.build();
+				.addAllVisionTypes(Types.visionTable())
+				.addAllItemTypes(Types.itemTable())
+				.addAllEffectTypes(Types.effectTable())
+				.addAllScreenTypes(Types.screenTable());
+		for (float column : Vision.COLUMNS) {
+			reply.addVisionColumns(column);
+		}
+		for (float row : Vision.ROWS) {
+			reply.addVisionRows(row);
+		}
+		return reply.build();
 	}
 }

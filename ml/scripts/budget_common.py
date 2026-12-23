@@ -20,6 +20,10 @@ def random_action(rng: random.Random) -> pb.Action:
         sprint=rng.random() < 0.3,
         mouse_x=rng.uniform(-30, 30),
         mouse_y=rng.uniform(-10, 10),
+        attack=rng.random() < 0.5,
+        use=rng.random() < 0.1,
+        drop=rng.random() < 0.02,
+        hotbar=rng.randrange(1, 10) if rng.random() < 0.05 else 0,
     )
 
 

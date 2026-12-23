@@ -6,7 +6,8 @@
 	"environment": "client",
 	"entrypoints": {
 		"fabric-client-gametest": [
-			"io.github.xinthral.sensorai.LaunchTest"
+			"io.github.xinthral.sensorai.LaunchTest",
+			"io.github.xinthral.sensorai.client.VisionTest"
 		]
 	}
 }

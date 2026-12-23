@@ -4,6 +4,7 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"BlockableEventLoopInvoker",
+		"ClientLevelAccessor",
 		"ConnectionAccessor",
 		"FramerateLimitTrackerMixin",
 		"KeyMappingAccessor",

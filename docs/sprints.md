@@ -155,3 +155,53 @@ Lines 1–3 were measured with `sprint3-budget.ps1 soak`, using random movement.
 - Lithium was not tested and is not used. The gate passed without it.
 - The F9 key was not pressed in a test. Both watching speeds were tested through the `sensorai.watch` setting: 4.9 steps/s in real time (5 expected) and 82 at full speed.
 - The 30-second silence limit is easy to hit when several games wait on each other. Decide in S4 or S5 whether to raise it.
+
+### S4 Senses and movement
+
+**Status:** closed 2026-12-22. All six budget lines passed.
+
+**Decisions**
+
+| Question | Answer | Why |
+|---|---|---|
+| Vision rays | 32×18, packed closer near the crosshair and wider at the edges | Better aim at no extra cost |
+| See-through blocks | Each ray reports the first surface and the first solid thing behind it | A player sees through water, glass and gaps in leaves |
+| Darkness | Below a brightness limit, a ray reports "dark" with no type or distance | Fair to a human player, and gives torches a purpose |
+| Turning | 11 choices per axis: 0, ±1, ±3, ±8, ±20 and ±45 degrees per decision | Fine enough to aim at a block, few enough to learn quickly |
+| First lesson area | Flat, fenced grass with trees at random spots; natural terrain once the agent does well | Easy to learn and quick to reset |
+| Silence limit | 5 minutes instead of 30 seconds | Room for long training updates; the world stays frozen anyway |
+| Debug overlay | One coloured dot per ray on the game view, plus a panel with body readings and inputs | Makes hidden-block leaks easy to spot |
+
+The see-through and darkness decisions change the message format, so the schema version goes up. The spec and schema are updated together during the build.
+
+**Budget agreed**
+
+| # | Metric | Limit | How it is measured | Result |
+|---|---|---|---|---|
+| 1 | Sensing time | ≤ 5 ms per step, median | Timed inside the mod, on normal terrain | **Pass:** 0.88 ms; 2.45 ms at the 99th percentile |
+| 2 | Soft reset | ≤ 1 s, median | Python's wait for the first observation, in the lesson area | **Pass:** 27 ms; slowest of 60 was 144 ms. Nothing carried over, and the same seed always gave the same view |
+| 3 | Speed (gate G1 again) | ≥ 100 decisions/s in total | Four games with sensing on, normal terrain with mobs | **Pass:** 157 decisions/s over 5 minutes |
+| 4 | Human-fair vision | No hidden block or entity is ever reported | Automated test, plus a look at the overlay | **Pass:** 55,296 rays in 120 natural views matched the game's own ray casting; all closed-room checks passed |
+| 5 | Controls | A scripted agent chops a tree | Only the agent's own controls, in the lesson area | **Pass:** 20 of 20 lessons, 33 steps (median) |
+| 6 | Still correct | A clean new episode follows a mid-episode death; Sprint 2 checks pass | Death test in a real game, plus `sprint2-budget.ps1` | **Pass:** 191 deaths, nothing carried over, no drift; all Sprint 2 checks passed |
+
+Measured with `sprint4-budget.ps1`, `launch-test.ps1` and `sprint2-budget.ps1`. The random agent in line 3 also digs, uses and drops items, which the Sprint 3 one didn't.
+
+**Problems found and fixed**
+
+| Problem | Fix |
+|---|---|
+| A mob waiting at spawn could hit the player before the agent's first decision | The player can't be hurt until the first observation is sent |
+| A new life could pick up loot left at spawn | Every reset removes loose items and experience |
+| The inventory key closed a screen and reopened it in the same step | Closing a screen uses up the key press |
+| The lesson ground was sandstone, the test world's own top layer | The lesson area lays its own grass and dirt |
+
+**Limits to remember**
+
+- Line 3 ran for 5 minutes, not an hour. Memory with sensing on hasn't been measured over a long run.
+- In natural worlds, a soft reset doesn't undo digging or remove mobs. That needs the hard reset (2.5).
+- Entities are met at their hitbox, so a corner of one can be seen slightly before its body is.
+- The agent can't tell which item a dropped item is, or see block states such as a crop's age.
+- Only the open screen's type is reported, and nothing in it can be used until S8.
+- The F8 key was not pressed in a test. The overlay was checked by switching it on from code.
+- Repeatability is still proven only on flat worlds without mobs.

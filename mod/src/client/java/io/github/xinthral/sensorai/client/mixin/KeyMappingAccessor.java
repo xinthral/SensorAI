@@ -8,4 +8,7 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface KeyMappingAccessor {
 	@Accessor("isDown")
 	void sensorai$setDown(boolean down);
+
+	@Accessor("clickCount")
+	void sensorai$setClickCount(int count);
 }

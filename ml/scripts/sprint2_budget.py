@@ -64,7 +64,7 @@ def check_long_run(bridge: Bridge, steps: int) -> dict[str, tuple[bool, str]]:
         t = reply.telemetry
         drifted += t.client_tick != t.server_tick or t.client_tick - last != TICKS_PER_STEP
         last = t.client_tick
-        overhead.append((total - reply.game_nanos - reply.queue_nanos) / 1e6)
+        overhead.append((total - reply.game_nanos - reply.sense_nanos - reply.queue_nanos) / 1e6)
         queue.append(reply.queue_nanos / 1e6)
         game.append(reply.game_nanos / 1e6)
         if reply.dead:
@@ -140,7 +140,7 @@ def main(steps: int) -> int:
     results = {}
     progress("building")
     export_launch()
-    flat = {"testWorld": 12345, "blankVision": True}
+    flat = {"testWorld": 12345}
     only_b = {"testPause": True, "timeoutSeconds": SILENCE_LIMIT}
     progress("starting two games")
     with Game("budgetA", 5561, flat) as game_a:

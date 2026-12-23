@@ -19,6 +19,7 @@ from budget_common import progress, random_action, report
 
 from sensorai.bridge import Bridge
 from sensorai.games import DEFAULT_HEAP_MB, Game, export_launch
+from sensorai.v0 import sensorai_pb2 as pb
 
 FIRST_PORT = 5571
 COUNTS = (1, 2, 4, 6, 8)
@@ -53,10 +54,22 @@ class Players:
             self.game_ms.append(reply.game_nanos / 1e6)
             self.drift += t.client_tick != t.server_tick
             self.deaths += reply.dead
+            self.on_reply(reply)
+            if reply.dead:
+                self.on_death(self.bridges[i])
             if reply.dead or self.ages[i] >= EPISODE_STEPS:
-                self.bridges[i].reset()
+                self.on_reset(self.bridges[i].reset())
                 self.ages[i] = 0
         self.slowest = max(self.slowest, time.perf_counter() - started)
+
+    def on_reply(self, reply: pb.StepReply) -> None:
+        pass
+
+    def on_death(self, bridge: Bridge) -> None:
+        pass
+
+    def on_reset(self, reply: pb.ResetReply) -> None:
+        pass
 
     def run(self, seconds: float) -> float:
         """Returns decisions per second in total."""
@@ -69,7 +82,7 @@ class Players:
 def start(stack: ExitStack, count: int, heap_mb: int, mods: str | None, **settings):
     games = []
     for i in range(count):
-        properties = {"testWorld": 1000 + i, "testTerrain": True, "blankVision": True} | settings
+        properties = {"testWorld": 1000 + i, "testTerrain": True} | settings
         game = Game(f"budget{i}", FIRST_PORT + i, properties, heap_mb, mods)
         games.append(stack.enter_context(game))
     progress(f"loading {count} worlds")

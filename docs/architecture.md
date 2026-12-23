@@ -64,30 +64,39 @@ To watch a game, press **F9** in its window. Each press moves to the next mode:
 
 When games are stepped together, a watched game slows down all the others.
 
+### Seeing what the agent sees
+
+Press **F8** to show one dot per vision ray, coloured by what it met. A smaller dot inside is what lies behind a see-through surface; a black dot with a white edge is too dark to recognize. The panel lists body readings, the crosshair target, the current inputs and the most common types. It also works while you play yourself.
+
 ## Reset
 
 | Type | What happens | Used for |
 |---|---|---|
-| Soft | Restore the lesson area, teleport, reset inventory, health, hunger, effects and time, revoke advancements | Lessons |
-| Hard | Create a new world from a given seed | Full-game episodes |
+| Soft | Teleport, reset inventory, experience, health, hunger and effects, revoke advancements. With a lesson area: also rebuild it, remove animals and items, and set a clear morning | Lessons |
+| Hard | Create a new world from a given seed (not built yet, WBS 2.5) | Full-game episodes |
 
 A reset replies with the first observation only when nearby chunks are loaded and any open screen is closed.
+
+A lesson area is a square of grass inside a fence, with natural oaks at random spots. The reset's seed decides the spots and the start direction. Building one replaces everything there, so the mod refuses it outside flat worlds. Without a lesson area, a soft reset leaves the world's blocks, animals and time as they are, and only removes loose items and experience.
+
+The player can't be hurt until the first observation is sent. Otherwise a mob waiting at spawn could hit before the agent's first decision.
 
 ## Connection
 
 - Localhost only, one port and one game folder per instance.
 - Every message is Protobuf, preceded by its length as a 4-byte little-endian integer. The handshake compares schema versions and refuses a mismatch.
 - One agent at a time; a second one is refused.
-- If Python disconnects, or sends nothing for 30 seconds during an episode, the mod releases all inputs and keeps the world frozen until an agent reconnects and resets. The interrupted episode is discarded.
+- If Python disconnects, or sends nothing for 5 minutes during an episode, the mod releases all inputs and keeps the world frozen until an agent reconnects and resets. The interrupted episode is discarded.
 
 | Setting (Java system property) | Default |
 |---|---|
 | `sensorai.port` | 5555 |
 | `sensorai.ticksPerStep` | 4 |
-| `sensorai.timeoutSeconds` | 30 |
+| `sensorai.timeoutSeconds` | 300 |
 | `sensorai.viewDistance` | 8 chunks; the furthest the agent can ever see |
 | `sensorai.simulationDistance` | 6 chunks |
 | `sensorai.watch` | `OFF`; also `FAST` or `REAL_TIME` |
+| `sensorai.overlay` | `false`; `true` starts with the overlay shown |
 
 ## Running several games
 
