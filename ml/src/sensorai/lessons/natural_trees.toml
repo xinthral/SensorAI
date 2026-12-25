@@ -1,0 +1,27 @@
+# C1's task on natural terrain. Not a stage: it scores agents, and training on it comes later.
+title = "Chop a tree in the wild"
+max_decisions = 300
+task = 2                         # tells the agent it is the same task as C1
+disabled = ["use", "drop", "hotbar", "inventory"]
+target_blocks = [
+    "minecraft:oak_log", "minecraft:birch_log", "minecraft:spruce_log", "minecraft:jungle_log",
+    "minecraft:acacia_log", "minecraft:dark_oak_log", "minecraft:mangrove_log",
+    "minecraft:cherry_log", "minecraft:pale_oak_log",
+]
+
+[start]
+spread = 200                     # blocks from the world's spawn
+tree_within = 16                 # a tree this close, so it tests skill and not luck
+
+[success]
+picked_up = [
+    "minecraft:oak_log", "minecraft:birch_log", "minecraft:spruce_log", "minecraft:jungle_log",
+    "minecraft:acacia_log", "minecraft:dark_oak_log", "minecraft:mangrove_log",
+    "minecraft:cherry_log", "minecraft:pale_oak_log",
+]
+
+[rewards]
+success = 1.0
+death = -5.0
+health_lost = -0.05
+time = -0.001

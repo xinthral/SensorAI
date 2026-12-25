@@ -1,0 +1,22 @@
+# Not a stage: shows that everything from logs to a wooden pickaxe can be done with the agent's
+# own controls and senses. C2 to C4 will teach it in parts.
+title = "Turn logs into a wooden pickaxe"
+max_decisions = 300
+
+[area]
+size = 24
+trees = 6
+
+[items]                          # one stack each, in random slots
+"minecraft:oak_log" = 4
+"minecraft:dirt" = 10            # in the way
+"minecraft:wheat_seeds" = 3
+
+[success]
+crafted = ["minecraft:wooden_pickaxe"]
+
+[rewards]
+success = 1.0
+death = -5.0
+health_lost = -0.05
+time = -0.001

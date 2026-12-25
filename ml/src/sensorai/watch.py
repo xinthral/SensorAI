@@ -42,7 +42,8 @@ def main() -> None:
     export_launch()
     watch = "FAST" if options.fast else "REAL_TIME"
     properties = {"testWorld": WORLD_SEED, "watch": watch, "overlay": options.dots}
-    with Game("watch", PORT, properties, size=(1280, 720)) as game, game.connect() as bridge:
+    window = Game("watch", PORT, properties, size=(1280, 720), low_video=False)
+    with window as game, game.connect() as bridge:
         device = "cuda" if torch.cuda.is_available() else "cpu"
         agent, state = load_agent(path, bridge.game, device)
         lesson = lessons.load(options.lesson or state["curriculum"]["stage"])

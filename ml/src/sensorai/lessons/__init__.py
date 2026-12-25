@@ -9,6 +9,7 @@ from sensorai.controls import GROUPS
 from sensorai.v0 import sensorai_pb2 as pb
 
 FOLDER = Path(__file__).parent
+LIVES_PER_WORLD = 20
 FIRST_KINDS = ("broken", "placed", "picked_up", "crafted", "smelted", "eaten", "killed")
 
 
@@ -19,11 +20,20 @@ class Area:
 
 
 @dataclass(frozen=True)
+class Start:
+    """A life in a natural world. A new world is made for every `LIVES_PER_WORLD` seeds."""
+
+    spread: int
+    tree_within: int = 0
+
+
+@dataclass(frozen=True)
 class Success:
     """Any one of these ends the episode as a success. None set means it can't succeed."""
 
     crosshair_on_target: bool = False
     picked_up: tuple[str, ...] = ()
+    crafted: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -57,18 +67,32 @@ class Lesson:
     target_blocks: tuple[str, ...] = ()
     disabled: tuple[str, ...] = ()
     area: Area | None = None
+    start: Start | None = None
+    items: dict[str, int] = field(default_factory=dict)  # to begin with, in random slots
+    task: int | None = None
     success: Success = Success()
 
     @property
     def task_id(self) -> int:
         """What the agent is told. 0 means no particular lesson."""
+        if self.task is not None:
+            return self.task
         return 0 if self.stage is None else self.stage + 1
+
+    def world_of(self, seed: int) -> int | None:
+        """The seed of the natural world this life belongs in; None if any open world will do."""
+        return seed // LIVES_PER_WORLD if self.start else None
 
     def reset_request(self, seed: int) -> pb.ResetRequest:
         request = pb.ResetRequest(kind=pb.ResetRequest.KIND_SOFT, seed=seed, task_id=self.task_id)
         if self.area:
             request.area.size = self.area.size
             request.area.trees = self.area.trees
+        if self.start:
+            request.start.spread = self.start.spread
+            request.start.tree_within = self.start.tree_within
+        for item, count in self.items.items():
+            request.items.add(item=item, count=count)
         return request
 
 
@@ -82,6 +106,8 @@ def parse(name: str, text: str) -> Lesson:
     }
     if "area" in data:
         parts["area"] = _build(Area, data.pop("area"), name)
+    if "start" in data:
+        parts["start"] = _build(Start, data.pop("start"), name)
     lesson = _build(Lesson, data | parts | {"name": name}, name)
     _check(lesson)
     return lesson
@@ -118,8 +144,12 @@ def _check(lesson: Lesson) -> None:
         problems.append("the time cost adds up to more than half the death penalty")
     if min(r.hints.approach, r.hints.aim, r.hints.mining) < 0:
         problems.append("hints must not be negative")
+    if lesson.area and lesson.start:
+        problems.append("a lesson has an area or a natural start, not both")
     if lesson.stage is not None and lesson.gate is None:
         problems.append("a stage needs a gate")
+    if any(not 1 <= count <= 64 for count in lesson.items.values()):
+        problems.append("a lesson can start with 1 to 64 of an item")
     for name in lesson.disabled:
         if name not in GROUPS:
             problems.append(f"no control is called {name!r}")

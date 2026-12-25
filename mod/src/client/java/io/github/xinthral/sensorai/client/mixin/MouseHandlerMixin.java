@@ -16,4 +16,12 @@ abstract class MouseHandlerMixin {
 			ci.cancel();
 		}
 	}
+
+	/** Only the agent moves the cursor and clicks in inventory screens. */
+	@Inject(method = {"onButton", "onMove", "onScroll", "handleAccumulatedMovement"}, at = @At("HEAD"), cancellable = true)
+	private void sensorai$ignoreRealCursor(CallbackInfo ci) {
+		if (Lockstep.controlsScreen()) {
+			ci.cancel();
+		}
+	}
 }

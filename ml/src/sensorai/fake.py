@@ -16,6 +16,9 @@ from sensorai.v0 import sensorai_pb2 as pb
 GRASS, LOG, LEAVES, DROP = "grass_block", "oak_log", "oak_leaves", "item"
 VISION_TYPES = ["", "sensorai:dark", *(f"minecraft:{x}" for x in (GRASS, LOG, LEAVES))]
 VISION_TYPES.append(f"entity:minecraft:{DROP}")
+# Never seen here, but lessons for natural worlds name them.
+OTHER_WOOD = ("birch", "spruce", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak")
+VISION_TYPES += [f"minecraft:{wood}_log" for wood in OTHER_WOOD]
 ITEM_TYPES = ["", "minecraft:oak_log"]
 GRASS_ID, LOG_ID, DROP_ID = 2, 3, 5
 

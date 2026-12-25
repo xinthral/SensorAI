@@ -39,3 +39,19 @@ def test_mistakes_are_refused(change, message):
     lessons.parse("test", VALID)
     with pytest.raises(ValueError, match=message):
         lessons.parse("test", VALID.replace(*change))
+
+
+def test_lives_share_natural_worlds():
+    lesson = lessons.load("natural_trees")
+    assert lesson.task_id == lessons.load("c1_chop_tree").task_id
+    assert lesson.reset_request(5).start.tree_within == 16
+    worlds = [lesson.world_of(seed) for seed in range(1_000_000, 1_000_100)]
+    assert len(set(worlds)) == 5 and worlds == sorted(worlds)
+    assert lessons.load("c1_chop_tree").world_of(7) is None
+
+
+def test_a_lesson_can_start_with_items():
+    request = lessons.load("craft_pickaxe").reset_request(1)
+    assert {x.item: x.count for x in request.items}["minecraft:oak_log"] == 4
+    with pytest.raises(ValueError, match="1 to 64"):
+        lessons.parse("test", VALID + '[items]\n"minecraft:dirt" = 65\n')

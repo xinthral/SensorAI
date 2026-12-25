@@ -236,3 +236,10 @@ replay_*.log
 
 # Training runs (ml/)
 ml/runs/
+
+# Model weights, wherever they are saved
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx

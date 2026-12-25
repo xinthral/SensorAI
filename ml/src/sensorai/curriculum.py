@@ -57,11 +57,15 @@ class Curriculum:
 
     def hint_scale(self, lesson: Lesson) -> float:
         """Full hints until half the episodes succeed, then fading to none at the gate."""
-        recent = self._recent[lesson.name]
-        if len(recent) < RECENT:
+        rate = self.success_rate(lesson)
+        if rate is None:
             return 1.0
-        rate = sum(recent) / len(recent)
         return float(np.clip((lesson.gate - rate) / (lesson.gate - FULL_HINTS_BELOW), 0, 1))
+
+    def success_rate(self, lesson: Lesson) -> float | None:
+        """Over the last training episodes; None until there are enough of them."""
+        recent = self._recent[lesson.name]
+        return sum(recent) / len(recent) if len(recent) == RECENT else None
 
     def test_due(self, decisions: int) -> bool:
         return not self.finished and decisions - self._tested_at >= self.decisions_between_tests

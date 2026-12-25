@@ -14,7 +14,7 @@ uv run pytest
 uv run python -m sensorai.train my-run
 ```
 
-This opens four games and trains until every lesson is passed. Ctrl+C saves and stops; the same command continues. Follow progress with `uv run tensorboard --logdir runs`.
+This opens four games and trains until every lesson is passed. Ctrl+C saves and stops; the same command continues. Follow progress with `uv run tensorboard --logdir runs`, or draw a picture of it with `uv run --with matplotlib python scripts/plot_run.py my-run`.
 
 To watch the best agent so far play live:
 

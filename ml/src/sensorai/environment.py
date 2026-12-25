@@ -46,6 +46,7 @@ class Episode:
         self._discount = discount
         self._engines: dict[str, RewardEngine] = {}
         self.assignment: Assignment | None = None
+        self._world: int | None = None  # the natural world we had made, if any
 
     def begin(self, assignment: Assignment) -> pb.ResetRequest:
         self.assignment = assignment
@@ -53,7 +54,13 @@ class Episode:
         if lesson.name not in self._engines:
             self._engines[lesson.name] = RewardEngine(lesson, self._types, self._discount)
         self._engine = self._engines[lesson.name]
-        return lesson.reset_request(assignment.seed)
+        request = lesson.reset_request(assignment.seed)
+        world = lesson.world_of(assignment.seed)
+        if world is not None and world != self._world:
+            request.kind = pb.ResetRequest.KIND_HARD
+            request.world_seed = world
+            self._world = world
+        return request
 
     def began(self, reply: pb.ResetReply) -> tuple[dict[str, np.ndarray], dict]:
         self._engine.reset(reply, self.assignment.hint_scale)
@@ -63,7 +70,8 @@ class Episode:
         return observations.encode(reply.observation), {"action_mask": self._mask}
 
     def request(self, action: np.ndarray) -> pb.Action:
-        return controls.to_message(controls.enforce(np.asarray(action), self._mask))
+        action = controls.enforce(np.asarray(action), self._mask)
+        return controls.to_message(action, self._cursor)
 
     def advance(self, reply: pb.StepReply) -> Result:
         lesson = self.assignment.lesson
@@ -105,6 +113,7 @@ class Episode:
 
     def _look(self, seen: pb.Observation) -> None:
         self._mask = controls.allowed(seen, self.assignment.lesson.disabled)
+        self._cursor = controls.uses_cursor(seen)
 
     def _succeeded(self, reply: pb.StepReply) -> bool:
         success = self.assignment.lesson.success
@@ -113,7 +122,8 @@ class Episode:
             if crosshair.in_reach and crosshair.type_id in self._engine.targets:
                 return True
         return any(
-            e.HasField("item_picked_up") and e.item_picked_up.item in success.picked_up
+            (e.HasField("item_picked_up") and e.item_picked_up.item in success.picked_up)
+            or (e.HasField("item_crafted") and e.item_crafted.item in success.crafted)
             for e in reply.events
         )
 

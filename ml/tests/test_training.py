@@ -135,6 +135,18 @@ def test_best_is_the_agent_that_got_furthest(tmp_path, monkeypatch):
     assert kept == [1, 1, 3, 3, 5]
 
 
+def test_first_successes_are_noted_and_survive_a_restart(tmp_path):
+    run = trainer(tmp_path)
+    while "c0_find_tree" not in run.firsts:
+        run.step()
+    noted = dict(run.firsts)
+    assert noted["c0_find_tree"]["decisions"] <= run.decisions
+    assert 0 < noted["c0_find_tree"]["hours"] <= run.hours
+    run.step()
+    run.save()
+    assert run.firsts == trainer(tmp_path).firsts == noted
+
+
 def test_only_the_last_checkpoints_stay(tmp_path):
     run = trainer(tmp_path)
     for run.decisions in range(1, KEEP + 4):

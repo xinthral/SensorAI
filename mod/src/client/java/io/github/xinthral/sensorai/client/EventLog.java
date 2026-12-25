@@ -7,6 +7,7 @@ import io.github.xinthral.sensorai.proto.Death;
 import io.github.xinthral.sensorai.proto.EntityKilled;
 import io.github.xinthral.sensorai.proto.Event;
 import io.github.xinthral.sensorai.proto.ItemEvent;
+import io.github.xinthral.sensorai.proto.ItemMoved;
 import io.github.xinthral.sensorai.proto.ScreenEvent;
 import java.util.ArrayList;
 import java.util.List;
@@ -96,6 +97,12 @@ public final class EventLog {
 
 	public static void crafted(Player player, Item item, int count) {
 		add(player, event -> event.setItemCrafted(item(item, count)));
+	}
+
+	/** Slots are numbered as the open screen numbers them. */
+	public static void moved(Player player, Item item, int from, int to) {
+		add(player, event -> event.setItemMoved(ItemMoved.newBuilder()
+				.setItem(BuiltInRegistries.ITEM.getKey(item).toString()).setFromSlot(from).setToSlot(to)));
 	}
 
 	public static void smelted(Player player, Item item, int count) {

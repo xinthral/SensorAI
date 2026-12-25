@@ -25,7 +25,7 @@ The highest-risk work, so it comes first.
 | [x] | 2.2 | Uncapped tick rate; minimal or no world rendering | L | 2.1 |
 | [x] | 2.3 | TCP bridge with timeouts and reconnect | M | 1.3 |
 | [x] | 2.4 | Soft reset | M | 2.1 |
-| [ ] | 2.5 | Hard reset with seed | M | 2.1 |
+| [x] | 2.5 | Hard reset with seed | M | 2.1 |
 | [x] | 2.6 | Several instances with separate ports and folders | M | 2.3 |
 | [x] | **G1** | **Gate: ≥ 100 decisions/s in total** | – | 2.2, 2.6 |
 
@@ -37,12 +37,12 @@ G1 means 1M decisions in under 3 hours. If it is missed, revisit rendering, inst
 |---|---|---|---|---|
 | [x] | 3.1 | Ray vision and crosshair | L | 1.3 |
 | [x] | 3.2 | Body, inventory and context | S | 1.3 |
-| [ ] | 3.3 | GUI state | M | 1.3 |
+| [x] | 3.3 | GUI state | M | 1.3 |
 | [x] | 3.4 | Keyboard and mouse injection in the world | M | 1.3, 2.1 |
-| [ ] | 3.5 | Mouse and keyboard injection in GUIs | L | 3.3, 3.4 |
+| [x] | 3.5 | Mouse and keyboard injection in GUIs | L | 3.3, 3.4 |
 | [x] | 3.6 | Server events and telemetry | M | 1.3 |
 | [x] | 3.7 | Debug overlay showing what the agent sees | M | 3.1 |
-| [ ] | 3.8 | Record human play in the same format | M | 3.1, 3.2, 3.3, 3.5, 3.6 |
+| [ ] | 3.8 | Only if 6.2 stalls: record human play in the same format | M | 3.1, 3.2, 3.3, 3.5, 3.6 |
 
 ## 4. ML environment
 
@@ -69,8 +69,8 @@ G1 means 1M decisions in under 3 hours. If it is missed, revisit rendering, inst
 
 | Done | ID | Work package | Size | Needs |
 |---|---|---|---|---|
-| [ ] | 6.1 | Train C0 and C1 | L | 3.6, 5.1, 5.3, 5.4, 5.5 |
-| [ ] | **G2** | **Gate: first win, the agent reliably chops a tree** | – | 6.1 |
+| [x] | 6.1 | Train C0 and C1 | L | 3.6, 5.1, 5.3, 5.4, 5.5 |
+| [x] | **G2** | **Gate: first win, the agent reliably chops a tree** | – | 6.1 |
 | [ ] | 6.2 | Train C2 to C4 (GUI crafting) | L | G2, 3.5 |
 | [ ] | **G3** | **Gate: crafts a wooden pickaxe** | – | 6.2 |
 | [ ] | 6.3 | Only if 6.2 stalls after two reward or lesson revisions: record demos, pretrain by imitation | L | 3.8 |
