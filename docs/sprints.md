@@ -383,7 +383,7 @@ Measured with `sprint7-budget.ps1`; the scores are in `ml/wild_scores.json`.
 
 ### S8 GUI control
 
-**Status:** built 2026-12-23. Lines 1 and 2 pass; line 3 waits for the go-ahead.
+**Status:** done 2026-12-23. Every budget line passes.
 
 **Decisions**
 
@@ -401,14 +401,23 @@ Measured with `sprint7-budget.ps1`; the scores are in `ml/wild_scores.json`.
 |---|---|---|---|---|
 | 1 | Crafting | ≥ 95% of 100 different starts | A scripted player starts with logs, makes planks, sticks and a table, places and opens it, and crafts a wooden pickaxe. It uses only the agent's controls and senses | **Pass:** 100 of 100; median 42 decisions, fastest 41 |
 | 2 | Only what a person sees | Slots, items and cursor match the real screen in every check; nothing is reported while no screen is open | Compared with the game's own screen during the crafting test | **Pass:** 0 wrong in 6,355 pictures with 31,240 items, and nothing reported in 2,941 moments without a screen |
-| 3 | First lessons still learnable | One training run passes C0 and C1 | From nothing, with the changed senses. The owner gives the go-ahead first | Not run yet |
+| 3 | First lessons still learnable | One training run passes C0 and C1 | From nothing, with the changed senses. The owner gives the go-ahead first | **Pass:** both 100% in the separate tests, after 502,240 decisions |
 
 Speed with screens open, and reaching any slot within 4 decisions, were offered as budget lines and not chosen. Both are still reported:
 
 - **Speed:** 246 decisions/s from 4 games, resets included, with a screen open 88% of the time.
 - **Reaching a slot:** 3 decisions at most and 2 in the median, from the middle of the screen or from any other slot.
 
-Measured with `sprint8-budget.ps1 craft`. The comparison also covers a player who clicks at random. Four reporting errors put in on purpose were all caught.
+**Training run `s8-check`** (seed 1, 0.55 hours):
+
+- **Chopping:** 100% of 100 test starts; fastest 3.8 s, median 5.6 s of game time.
+- **Walking:** 100% of 100 test starts.
+- **First log:** after 301,000 decisions, 0.35 hours.
+- **Deaths:** none, in training or tests.
+
+This is in line with the three Sprint 7 runs, so the new senses and controls did no visible harm. It is only one run.
+
+Measured with `sprint8-budget.ps1`. The comparison also covers a player who clicks at random. Four reporting errors put in on purpose were all caught.
 
 **Found along the way:** the first full test scored 98%. In the two failed starts, a short oak two blocks away diagonally had a leaf at head height over the player. That made the player crawl, and from there every block placed in front would have landed on the player. Lesson areas now keep trees further from the start. This changes a few of the C0 and C1 starts, so scores from before and after aren't on exactly the same 100 starts.
 
